@@ -158,6 +158,33 @@
         if (status === 'SUBSCRIBED') { if (everSubscribed) resyncAll(); everSubscribed = true; }
       });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastSync > 60000) resyncAll(); });
+    // Safety net: every 15 seconds, fetch only records changed since the last check.
+    // Live updates usually get there first; this catches anything they miss (a dropped connection, a blocked network).
+    let mark = null, polling = false;
+    async function pollChanges() {
+      if (polling || document.hidden) return;
+      polling = true;
+      try {
+        if (!mark) {
+          const { data } = await sb.from('docs').select('updated_at').order('updated_at', { ascending: false }).limit(1);
+          mark = data && data[0] ? data[0].updated_at : new Date(0).toISOString();
+          return;
+        }
+        const { data, error } = await sb.from('docs').select('coll,id,data,updated_at').gt('updated_at', mark).order('updated_at').limit(500);
+        if (error || !data || !data.length) return;
+        const touched = new Map();
+        for (const r of data) {
+          if (!colls.has(r.coll) && !docLs.has(r.coll + '/' + r.id)) continue;
+          put(r.coll, r.id, r.data);
+          if (!touched.has(r.coll)) touched.set(r.coll, []);
+          touched.get(r.coll).push(r.id);
+        }
+        mark = data[data.length - 1].updated_at;
+        touched.forEach((ids, c) => emitFor(c, ids));
+      } catch (e) { /* try again next time */ } finally { polling = false; }
+    }
+    setInterval(pollChanges, 15000);
+    pollChanges();
     setInterval(() => { if (!document.hidden && Date.now() - lastSync > 15 * 60000) resyncAll(); }, 60000);
 
     function collection(c, limit) {
