@@ -114,6 +114,10 @@ dialog{background:var(--panel2);color:var(--ink);border:1px solid var(--line);bo
 dialog::backdrop{background:#0009}
 @media(max-width:600px){.xs-hide{display:none!important}table.stack td select,table.stack td input[type=text]{max-width:100%}.compact tr{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}.compact td{padding-inline-start:0!important}.compact td::before{float:none!important;display:block;width:auto!important;margin:0!important;font-size:11px}.compact td:first-child,.compact td:last-child{grid-column:1/-1}.compact td:first-child::before{display:none}table{font-size:13px}table.stack thead{display:none}table.stack tr{display:grid;padding-block:10px}table.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}table.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}table.stack td:empty{display:none}table.stack td.empty{padding-inline-start:0}table.stack td.empty::before{display:none}}
 @media print{#nav,header,.no-print,#toast,#dlg{display:none!important}body{background:#fff!important;color:#000!important}.panel{break-inside:avoid;border-color:#ccc!important;background:#fff!important}}
+.og{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 26px;max-width:980px;columns:2 380px;column-gap:34px}
+.og-head{column-span:all;border-bottom:2px solid var(--accent);padding-bottom:10px;margin-bottom:12px}.og-title{font:700 22px/1.2 var(--serif,Georgia,serif)}.og-sub{color:var(--muted);font-size:13px;margin-top:4px;word-break:break-all}
+.og-sec{break-inside:avoid;margin:0 0 14px}.og-sec h2{font-size:16px;margin:0 0 6px;color:var(--accent)}.og ol,.og ul{margin:0;padding-left:20px}.og li{margin:3px 0;font-size:14px;line-height:1.45}
+@media print{@page{size:letter;margin:11mm}main{padding:0!important;max-width:none!important}.og{border:0;padding:0;columns:2;column-gap:9mm;color:#000;background:#fff}.og li{font-size:11pt;line-height:1.3;margin:2px 0}.og-sec{margin:0 0 9px}.og-sec h2{color:#4b1f7a;font-size:12.5pt;margin:0 0 4px}.og-title{font-size:17pt}.og-sub{color:#444;font-size:10pt}}
 </style>
 <main id="main"><div class="panel empty">Loading the guild’s records…</div></main>
 <div id="toast" class="toast"></div>
@@ -144,8 +148,8 @@ const QUALS=[['0','Poor'],['1','Common'],['2','Uncommon'],['3','Rare'],['4','Epi
 const SLOTS=['Head','Neck','Shoulder','Back','Chest','Wrist','Hands','Waist','Legs','Feet','Ring 1','Ring 2','Trinket 1','Trinket 2','Main hand','Off hand','Ranged / relic'];
 const TRASH='Trash / other';
 const ATT=['','present','late','bench','absent'];const ATTL={'':'—',present:'P',late:'L',bench:'B',absent:'A'};
-const DEFAULT_CFG={guild:'Dungeons After Midnight',defaultRaid:'Barrow Deeps',penaltyAmount:20,penaltyStacks:false,penaltyTypes:['Main spec','Tier','Off spec','Transmog / other'],lootTypes:['Main spec','Tier','Off spec','Transmog / other','Disenchanted / bank'],attended:['present','late','bench'],wowhead:'forever',raids:[{name:'Barrow Deeps',size:10,bosses:['Trash / other']}],keys:[{id:'brooch',name:'Brooch of the Wardens and Watchers',note:'Opens the locked door in Barrow Deeps'},{id:'drakefire',name:'Drakefire Amulet',note:'Onyxia’s Lair attunement'}]};
-const TABS=[['overview','Overview',0],['me','My raider page',0],['plan','Raid plan',1],['assign','Assignments',0],['week','Week plan',0],['raidnight','Raid night',1],['sheet','Raid sheet',1],['history','Raid history',0],['loot','Loot log',0],['insights','Insights',1],['attendance','Attendance',0],['bis','BiS lists',0],['wishlist','Wishlist',0],['items','Items',0],['handout','Hand out loot',1],['addon','Addon sync',1],['roster','Roster',1],['changes','Change log',1],['setup','Setup',1],['help','Help',0],['members','Members',1]];
+const DEFAULT_CFG={guild:'Dungeons After Midnight',defaultRaid:'Barrow Deeps',penaltyAmount:20,penaltyStacks:false,penaltyMode:'keep',penaltyTypes:['Main spec','Tier','Off spec','Transmog / other'],lootTypes:['Main spec','Tier','Off spec','Transmog / other','Disenchanted / bank'],attended:['present','late','bench'],wowhead:'forever',raids:[{name:'Barrow Deeps',size:10,bosses:['Trash / other']}],keys:[{id:'brooch',name:'Brooch of the Wardens and Watchers',note:'Opens the locked door in Barrow Deeps'},{id:'drakefire',name:'Drakefire Amulet',note:'Onyxia’s Lair attunement'}]};
+const TABS=[['overview','Overview',0],['me','My raider page',0],['plan','Raid plan',1],['assign','Assignments',0],['week','Week plan',0],['raidnight','Raid night',1],['sheet','Raid sheet',1],['history','Raid history',0],['loot','Loot log',0],['insights','Insights',1],['attendance','Attendance',0],['bis','BiS lists',0],['wishlist','Wishlist',0],['items','Items',0],['handout','Hand out loot',1],['addon','Addon sync',1],['roster','Roster',1],['changes','Change log',1],['setup','Setup',1],['help','Help',0],['members','Members',1],['oguide','Officer guide',1]];
 
 // ------------------------------------------------------------------ state
 let db=null,user=null,canWrite=false,canAsk=false,me=null;
@@ -180,7 +184,10 @@ const mk=it=>slug(it&&it.name);
 const same=(a,b)=>!!a&&!!b&&!!a.name&&mk(a)===mk(b);
 function catOf(it){if(!it||!it.name)return null;return D.items[ikey(it)]||Object.values(D.items).find(i=>mk(i)===mk(it))||null}
 const whBase=()=>'https://www.wowhead.com/'+(cfg().wowhead?cfg().wowhead+'/':'');
-const pen=p=>{if(!p||!p.pending||!p.pending.length)return 0;return cfg().penaltyStacks?p.pending.reduce((a,x)=>a+(+x.amount||0),0):Math.max(...p.pending.map(x=>+x.amount||0))};
+const keepPen=()=>cfg().penaltyMode!=='roll'; // 'keep': each item adds a penalty that stays until an officer clears it
+const stacks=()=>keepPen()||!!cfg().penaltyStacks;
+const pen=p=>{if(!p||!p.pending||!p.pending.length)return 0;return stacks()?p.pending.reduce((a,x)=>a+(+x.amount||0),0):Math.max(...p.pending.map(x=>+x.amount||0))};
+const penWord=n=>keepPen()?'−'+n:'−'+n+' next roll';
 
 function stats(p){const ss=seasonStart();const all=loots().filter(x=>x.playerId===p.id);const l=ss?all.filter(x=>(x.date||'')>=ss):all;const by=t=>l.filter(x=>x.type===t).length;const ns=Object.values(D.nights).filter(n=>(!ss||n.date>=ss)&&n.attendance&&n.attendance[p.id]&&(!Array.isArray(n.lineup)||n.lineup.includes(p.id)));const att=ns.filter(n=>cfg().attended.includes(n.attendance[p.id])).length;return{l:all,lS:l,total:l.length,ms:by('Main spec'),tier:by('Tier'),os:by('Off spec'),last:l[0]||null,att,marked:ns.length,pct:ns.length?Math.round(100*att/ns.length):null,pen:pen(p)}}
 const received=w=>loots().some(l=>l.playerId===w.playerId&&same(l.item,w.item));
@@ -234,8 +241,19 @@ const logFor=lootId=>Object.values(D.log).find(e=>e.meta&&e.meta.lootId===lootId
 const clean=o=>JSON.parse(JSON.stringify(o));
 async function logPen(pid,change,reason){const id=uid('g');await W('set','plog/'+id,{playerId:pid,change,reason,date:today(),at:Date.now(),by:me||null})}
 async function setPending(p,list){await W('update','players/'+p.id,{pending:list})}
-async function addPending(p,amount,lootId,reason,base){return tx('Gave '+p.name+' −'+amount+' on next roll',async()=>{const cur=cfg().penaltyStacks?(base||p.pending||[]).slice():[];cur.push({amount,lootId:lootId||null,date:today(),reason});await setPending(p,cur);await logPen(p.id,amount,reason)})}
-async function usePending(p,reason){const n=pen(p);if(!n)return;return tx('Cleared '+p.name+'’s −'+n,async()=>{await setPending(p,[]);await logPen(p.id,-n,reason)})}
+async function addPending(p,amount,lootId,reason,base){return tx(keepPen()?'Gave '+p.name+' another −'+amount+' (now −'+(pen(p)+amount)+')':'Gave '+p.name+' −'+amount+' on next roll',async()=>{const cur=stacks()?(base||p.pending||[]).slice():[];cur.push({amount,lootId:lootId||null,date:today(),reason});await setPending(p,cur);await logPen(p.id,amount,reason)})}
+async function usePending(p,reason){const n=pen(p);if(!n)return;return tx('Cleared '+p.name+'’s −'+n,async()=>{await setPending(p,[]);await logPen(p.id,-n,reason);await W('update','players/'+p.id,{penClearedAt:Date.now()})})}
+async function clearAllPens(reason){const ps=players().filter(p=>pen(p));if(!ps.length)return 0;await tx('Cleared everyone’s penalties ('+ps.length+')',async()=>{for(const p of ps){const n=pen(p);await setPending(p,[]);await logPen(p.id,-n,reason);await W('update','players/'+p.id,{penClearedAt:Date.now()})}});return ps.length}
+// what each player's penalty should be from the loot log, since they were last cleared
+function penRecount(){const reset=+cfg().penResetAt||0;return players().map(p=>{const since=Math.max(+p.penClearedAt||0,reset);const manual=(p.pending||[]).filter(x=>!x.lootId);
+  const won=loots().filter(l=>l.playerId===p.id&&+l.penaltyGiven>0&&(+l.at||Date.parse(l.date)||0)>since).sort((a,b)=>(+a.at||0)-(+b.at||0));
+  const list=manual.concat(won.map(l=>({amount:+l.penaltyGiven,lootId:l.id,date:l.date||today(),reason:'Won '+l.item.name})));const after=list.reduce((a,x)=>a+(+x.amount||0),0);
+  return{p,list,now:pen(p),after,won}}).filter(r=>r.now!==r.after||JSON.stringify((r.p.pending||[]).map(x=>x.lootId||''))!==JSON.stringify(r.list.map(x=>x.lootId||'')))}
+async function applyRecount(rows){await tx('Recounted penalties from the loot log ('+rows.length+')',async()=>{for(const r of rows){await setPending(r.p,r.list);const id=uid('g');await W('set','plog/'+id,{playerId:r.p.id,change:r.after-r.now,setTo:r.after,reason:'Recounted from the loot log',date:today(),at:Date.now(),by:me||null})}})}
+function recountDialog(){const rows=penRecount();if(!rows.length)return modal(h('h2',{},'Penalties already match'),h('p',{},'Everyone’s penalty already matches the loot log.'),h('button',{class:'btn',onclick:closeModal},'Close'));
+  modal(h('h2',{},'Recount penalties from the loot log?'),h('p',{class:'muted small'},'Each main-spec item won adds −'+cfg().penaltyAmount+'. Items from before someone was last cleared don’t count. Penalties officers added by hand are kept.'),
+    h('div',{class:'scroll'},h('table',{},h('thead',{},h('tr',{},['Raider','Now','After','Items counted'].map(t=>h('th',{},t)))),h('tbody',{},rows.map(r=>h('tr',{},h('td',{},pname(r.p)),h('td',{class:'n'},r.now?'−'+r.now:'0'),h('td',{class:'n'},h('b',{},r.after?'−'+r.after:'0')),h('td',{class:'small muted'},r.won.map(l=>l.item.name).join(', ')||'—')))))),
+    h('div',{class:'row',style:{justifyContent:'flex-end',marginTop:'10px'}},h('button',{class:'btn',onclick:closeModal},'Cancel'),h('button',{class:'btn pri',onclick:async()=>{closeModal();await applyRecount(rows);toast('Penalties recounted for '+rows.length+' raider'+(rows.length===1?'':'s'))}},'Apply')))}
 
 // ------------------------------------------------------------------ dialogs
 function ask(title,msg,okLabel='Yes'){return new Promise(res=>{const d=$('#dlg');d.replaceChildren(h('h2',{},title),h('p',{class:'muted'},msg),h('div',{class:'row',style:{justifyContent:'flex-end'}},h('button',{class:'btn',onclick:()=>{d.close();res(false)}},'Cancel'),h('button',{class:'btn pri',onclick:()=>{d.close();res(true)}},okLabel)));d.showModal()})}
@@ -273,12 +291,12 @@ V.overview=()=>{
   rows.sort((a,b)=>(val(a)>val(b)?1:val(a)<val(b)?-1:0)*sortD);
   const th=(k,l,cls)=>h('th',{class:cls,'aria-sort':sortK===k?(sortD>0?'ascending':'descending'):null,style:{cursor:'pointer'},onclick:()=>{sortD=sortK===k?-sortD:(k==='name'?1:-1);sortK=k;render()}},l,sortK===k?(sortD>0?' ▲':' ▼'):'');
   const ns=nights();const pending=rows.filter(r=>r.s.pen).length;
-  return[h('h1',{},'Overview'),h('p',{class:'lead'},`Who has what, who has a −${c.penaltyAmount} waiting on their next roll, and who shows up.`),
+  return[h('h1',{},'Overview'),h('p',{class:'lead'},keepPen()?`Who has what, who carries a penalty on their rolls (−${c.penaltyAmount} per item), and who shows up.`:`Who has what, who has a −${c.penaltyAmount} waiting on their next roll, and who shows up.`),
     gettingStarted(),nextRaidCard(),backupBanner(),
     h('div',{class:'kpis'},kpi(Object.keys(D.loot).length,'Items handed out'),kpi(ns.length,'Raid nights'),kpi(pending,`With −${c.penaltyAmount} pending`),kpi(ns[0]?fmt(ns[0].date):'—','Last raid')),
     h('div',{class:'grid gm'},
       h('div',{class:'panel'},h('h2',{},'Roster'),h('div',{class:'scroll'},h('table',{class:'stack compact'},
-        h('thead',{},h('tr',{},th('name','Player'),th('pen','Next roll','n'),th('bis','BiS'),th('total','Items','n'),th('ms','MS','n md-hide'),th('tier','Tier','n md-hide'),th('os','OS','n md-hide'),th('att','Attend.','n'),th('keys','Keys','n'),th('last','Last item'))),
+        h('thead',{},h('tr',{},th('name','Player'),th('pen',keepPen()?'Penalty':'Next roll','n'),th('bis','BiS'),th('total','Items','n'),th('ms','MS','n md-hide'),th('tier','Tier','n md-hide'),th('os','OS','n md-hide'),th('att','Attend.','n'),th('keys','Keys','n'),th('last','Last item'))),
         h('tbody',{},rows.map(({p,s})=>h('tr',{class:'click'+(p.active===false?' off':''),onclick:()=>{location.hash='player-'+p.id}},h('td',{class:'pcell'},pname(p,true)),h('td',{class:'n'},penPill(p)),h('td',{},bar(bisOf(p).pct)),h('td',{class:'n'},s.total),h('td',{class:'n md-hide'},s.ms),h('td',{class:'n md-hide'},s.tier),h('td',{class:'n md-hide'},s.os),h('td',{class:'n'},s.pct==null?'—':s.pct+'%',rfOf(p)&&rfOf(p).attendancePercent!=null?h('div',{class:'muted small',title:'Raidify attendance'},'RF '+rfOf(p).attendancePercent+'%'):null),h('td',{class:'n'},keysDone(p)+'/'+cfg().keys.length),h('td',{},s.last?[itemEl(s.last.item),' ',h('span',{class:'muted small'},fmt(s.last.date))]:h('span',{class:'muted'},'—'))))))),
         h('p',{class:'muted small'},'Click a player for their BiS list, keys and full history.')),
       h('div',{class:'panel'},h('h2',{},'Recent raids'),ns.length?ns.slice(0,6).map(n=>{const l=loots().filter(x=>x.nightId===n.id);const here=Object.values(n.attendance||{}).filter(v=>c.attended.includes(v)).length;return h('div',{class:'row spread',style:{padding:'9px 0',borderBottom:'1px solid var(--line)',flexWrap:'nowrap'}},h('div',{style:{flex:1}},h('div',{style:{fontWeight:600}},fmt(n.date,true)),h('div',{class:'muted small'},n.raid+' · '+(killsOf(n).n?killsOf(n).n+'/'+killsOf(n).of+' bosses · ':'')+here+' attended · '+l.length+' item'+(l.length===1?'':'s'))),h('a',{href:'#history',class:'btn sm',style:{flex:'none'},'aria-label':'View '+fmt(n.date,true)+' '+n.raid,onclick:()=>{histNight=n.id}},'View'))}):h('div',{class:'empty'},'No raids logged yet.')))]};
@@ -347,6 +365,32 @@ function restorePanel(){let file=null;const out=h('p',{class:'small muted',style
       if(!await ask('Restore '+items.length+' records?',counts,'Restore'))return;
       try{await SB.restore(items,(n,t)=>{out.textContent='Restoring… '+n+' of '+t});out.textContent='Done: restored '+items.length+' records. Reloading…';setTimeout(()=>location.reload(),1200)}catch(e){out.textContent='';toast('Restore stopped: '+((e&&e.message)||e),true)}}},'Restore'),out)}
 
+
+// ---- Officer guide: one printable page officers can keep or post
+V.oguide=()=>{if(!canWrite)return viewOnly();const amt=cfg().penaltyAmount;const site=(window.GUILD_CONFIG&&GUILD_CONFIG.siteUrl)||location.origin+location.pathname;
+  const S=(t,...k)=>h('section',{class:'og-sec'},h('h2',{},t),...k);const ol=(...k)=>h('ol',{},k.map(x=>h('li',{},x)));const ul=(...k)=>h('ul',{},k.map(x=>h('li',{},x)));const b=t=>h('b',{},t);
+  return[h('div',{class:'row spread no-print'},h('h1',{},'Officer guide'),h('button',{class:'btn pri',onclick:()=>window.print()},'Print or save as PDF')),
+    h('div',{class:'og'},
+      h('div',{class:'og-head'},h('div',{class:'og-title'},(cfg().guild||'Guild')+' · Officer guide'),h('div',{class:'og-sub'},site)),
+      S('1. Getting in',ul(['Open the site, press ',b('Sign in with Discord'),' and wait for the guild master to make you an Officer.'],
+        ['Search anything with ',b('Ctrl+K'),' or ',b('/'),'. Every change saves at once and shows live for other officers.'])),
+      S('2. Before the raid',ol([b('Raid plan'),': pick the raid, check Comp, Buffs and Readiness. ',b('Copy nudge'),' pings anyone not signed up.'],
+        [b('Party groups'),': Auto-arrange, then ',b('Copy /inv list'),'.'],[b('Loot plan'),': agree who’s in line for the big items.'],[b('Assignments'),': jobs for each boss, then ',b('Copy /rw'),'.'])),
+      S('3. Raid night',ol([b('Raid night'),' tab: ',b('Use these sign-ups'),' › ',b('Add all'),' › ',b('Start with N raiders'),'.'],
+        ['Pug or late joiner: ',b('+ Add a pug'),' (name, class, role). They join the lineup, marked present.'],
+        [b('P'),' present, ',b('L'),' late, ',b('B'),' bench, ',b('A'),' absent. Tick each boss when it dies.'],
+        ['On a drop press ',b('Hand out'),'. The council card ranks who should get it: BiS or wishlist, then lowest penalty, longest wait, attendance. Officers can ',b('Vote'),'.'],
+        ['Rolling? Type each ',b('/roll'),' into Rolls; the penalty is already taken off. Then ',b('Award item'),'.'])),
+      S('4. The −'+amt+' rule',ul(['Each main-spec or tier item won adds ',b('−'+amt),' to that raider’s rolls: 2 items = −'+2*amt+', 3 = −'+3*amt+'.'],
+        ['Rolling ',b('doesn’t'),' use it up. It stays until an officer clears it: player page › ',b('Clear'),', or Setup › ',b('Clear everyone’s penalty'),'.'],
+        ['Off spec, transmog and disenchant add nothing. For an exception, untick ',b('Winner gets another −'+amt),'.'],
+        ['The ',b('−'+amt+' check'),' on Raid night confirms every penalty matches the loot log.'])),
+      S('5. Fixing mistakes',ul(['Wrong winner: ',b('Loot log'),' › ',b('Edit'),' › change the player. The −'+amt+' moves with the item.'],
+        ['Anything else: ',b('Change log'),' › ',b('Undo'),'.'])),
+      S('6. After and between raids',ul(['Raid night: ',b('Copy recap for Discord'),' or ',b('Discord image'),'. Used an addon? ',b('Addon sync'),' › paste its export › ',b('Import'),'.'],
+        [b('Members'),': approve new sign-ins as Raider or Viewer. ',b('Wishlist'),': approve raider requests.'],
+        [b('Roster'),': role, spec, rank and alts. Untick Active instead of deleting. ',b('Player page'),': officer-only notes.'])),
+      S('7. Good to know',ul('The change log shows edits as “An officer”, never by name.','Gear and loot tables update daily around 4:36 PM ET; Raidify sign-ups every 2 hours, noon to 10 PM.')))]};
 // ---- Player page
 V.player=pid=>{
   const p=P(pid);if(!p)return[h('h1',{},'Player not found'),h('div',{class:'panel'},h('a',{href:'#overview'},'Back to the overview'))];
@@ -358,7 +402,7 @@ V.player=pid=>{
     h('div',{class:'row spread',style:{marginTop:'6px'}},h('h1',{style:{color:CLASS_COLORS[p.cls]||'inherit'}},p.name),p.active===false?h('span',{class:'pill'},'Inactive'):null),
     h('p',{class:'lead'},[p.cls,p.role,p.spec].filter(Boolean).join(' · ')||'No class or role set',p.notes?' — '+p.notes:'',h('span',{class:'small'},' · ',armLinks(p)),rfLine(p)),
     h('div',{class:'kpis'},kpi(b.pct==null?'—':b.pct+'%','BiS ('+b.have+' of '+b.set+' slots'+(b.pre?', '+b.pre+' pre-raid':'')+')'),kpi(s.total,'Items received'),kpi(s.pct==null?'—':s.pct+'%','Attendance ('+s.att+'/'+s.marked+')'),
-      h('div',{class:'kpi'},h('b',{},s.pen?'−'+s.pen:'None'),h('span',{},'Penalty on next roll'),canWrite?h('div',{class:'row',style:{marginTop:'6px'}},h('button',{class:'btn sm',onclick:()=>addPending(p,amt,null,'Added by an officer')},'Add −'+amt),s.pen?h('button',{class:'btn sm',onclick:()=>usePending(p,'Cleared by an officer')},'Clear'):null):null)),
+      h('div',{class:'kpi'},h('b',{},s.pen?'−'+s.pen:'None'),h('span',{},keepPen()?'Roll penalty':'Penalty on next roll'),canWrite?h('div',{class:'row',style:{marginTop:'6px'}},h('button',{class:'btn sm',onclick:()=>addPending(p,amt,null,'Added by an officer')},'Add −'+amt),s.pen?h('button',{class:'btn sm',onclick:()=>usePending(p,'Cleared by an officer')},'Clear'):null):null)),
     h('div',{class:'grid gm'},
       h('div',{},
         h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Best in slot'),
@@ -423,7 +467,7 @@ V.history=()=>{
     h('div',{class:'kpis'},kpi(n.raid,fmt(n.date,true)),kpi(kl.of?kl.n+'/'+kl.of:'—','Bosses killed'+(kl.wipes?' · '+kl.wipes+' wipe'+(kl.wipes===1?'':'s'):'')),kpi(groups.present.length+groups.late.length+groups.bench.length,'Attended'),kpi(l.length,'Items given out'+(pens.length?` · ${pens.length} gave −${c.penaltyAmount}`:''))),
     h('div',{class:'grid gm'},
       h('div',{},h('div',{class:'panel'},h('h2',{},'Loot given out'),l.length?h('div',{class:'scroll'},h('table',{class:'stack'},h('thead',{},h('tr',{},['Item','Winner','Type','Boss','Rolls'].map(t=>h('th',{},t)))),
-        h('tbody',{},l.map(x=>{const rolls=(x.rolls||[]).slice().sort((a,b)=>(b.adj??b.roll)-(a.adj??a.roll));return h('tr',{},h('td',{},itemEl(x.item),x.note?h('div',{class:'muted small'},x.note):null),h('td',{},pname(P(x.playerId),false,n.id),x.penaltyGiven?h('div',{},h('span',{class:'pill pen'},'−'+x.penaltyGiven+' next roll')):null),h('td',{class:'small'},x.type||'—'),h('td',{class:'small muted'},x.boss||''),
+        h('tbody',{},l.map(x=>{const rolls=(x.rolls||[]).slice().sort((a,b)=>(b.adj??b.roll)-(a.adj??a.roll));return h('tr',{},h('td',{},itemEl(x.item),x.note?h('div',{class:'muted small'},x.note):null),h('td',{},pname(P(x.playerId),false,n.id),x.penaltyGiven?h('div',{},h('span',{class:'pill pen'},penWord(x.penaltyGiven))):null),h('td',{class:'small'},x.type||'—'),h('td',{class:'small muted'},x.boss||''),
           h('td',{class:'rolls'},rolls.length?rolls.map((r,i)=>h('div',{},i===0?'★ ':'',h('b',{},(P(r.p)||{}).name||'?'),' ',r.pen?`${r.roll} − ${r.pen} = ${r.adj}`:String(r.roll))):'Council call'))}))))
         :h('div',{class:'empty'},'No loot logged for this night.')),bossPanel(n),nightGearPanel(n)),
       h('div',{class:'panel'},h('h2',{},'Who was there'),
@@ -446,7 +490,7 @@ function recapText(n){const c=cfg();const l=loots().filter(x=>x.nightId===n.id).
   if(by('bench').length)lines.push('Bench: '+by('bench').join(', '));if(by('absent').length)lines.push('Absent: '+by('absent').join(', '));
   lines.push('');lines.push('**Loot**');
   if(!l.length)lines.push('No loot logged.');
-  l.forEach(x=>{const nm=x.item.id?'['+x.item.name+'](<'+whBase()+'item='+x.item.id+'>)':x.item.name;lines.push('• '+nm+' → '+((P(x.playerId)||{}).name||'?')+(x.type?' ('+x.type+')':'')+(x.penaltyGiven?' · −'+x.penaltyGiven+' next roll':''))});
+  l.forEach(x=>{const nm=x.item.id?'['+x.item.name+'](<'+whBase()+'item='+x.item.id+'>)':x.item.name;lines.push('• '+nm+' → '+((P(x.playerId)||{}).name||'?')+(x.type?' ('+x.type+')':'')+(x.penaltyGiven?' · '+penWord(x.penaltyGiven):''))});
   if(n.notes)lines.push('','_'+n.notes+'_');if(n.logs&&safeUrl(n.logs))lines.push('Logs: <'+safeUrl(n.logs)+'>');
   return lines.join('\n')}
 async function copyRecap(n){const t=recapText(n);try{await navigator.clipboard.writeText(t);toast('Recap copied: paste it into Discord')}catch(e){modal(h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Raid recap'),h('button',{class:'btn sm',onclick:closeModal},'Close')),h('p',{class:'muted small'},'Your browser blocked copying. Select the text below and copy it.'),h('textarea',{rows:14,readonly:true},t))}}
@@ -635,11 +679,47 @@ function bossLootPanel(n,tonight){const k=n.kills||{};const bs=[...bossList(n.ra
             h('td',{class:'small'},won.length?won.map(x=>['→ ',pname(P(x.playerId))]):''),
             h('td',{},h('button',{class:'btn sm pri',onclick:()=>{session.item={id:i.id||null,name:i.name,quality:i.quality??null};session.boss=isT?'':b;session.raid=n.raid;session.winner='';session.rolls={};session.rolling={};render();setTimeout(()=>{const t=document.getElementById('rn-handout');if(t)t.scrollIntoView({behavior:'smooth',block:'start'})},50)}},'Hand out')))))))
           :h('p',{class:'muted small'},'No known loot for this boss yet. Items you hand out from it are added here automatically.')):null)}))}
+
+// ---- pugs added on raid night (or anyone missing from the roster)
+const CLASS_WORDS=Object.fromEntries(CLASSES.map(c=>[c.toLowerCase(),c]));
+function guessRole(t){t=String(t||'').toLowerCase();return /tank|prot|bear/.test(t)?'Tank':/heal|resto|holy|disc|priest heal/.test(t)?'Healer':/ranged|caster|elemental|\bele\b|boomkin|balance|shadow|hunter|mage|warlock|\block\b/.test(t)?'Ranged DPS':/melee|rogue|ret|enh|feral|\bcat\b|fury|arms/.test(t)?'Melee DPS':''}
+function parsePugLines(text){return String(text||'').split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const parts=l.split(/\s*[,\t;|]\s*|\s+[-–]\s+/).filter(Boolean);
+  let name=(parts[0]||'').replace(/\s+/g,' ').trim();let rest=parts.slice(1).join(' ');
+  if(parts.length===1){const w=name.split(' ');const k=w.findIndex(x=>CLASS_WORDS[x.toLowerCase()]);if(k>0){rest=w.slice(k).join(' ');name=w.slice(0,k).join(' ')}}
+  let cls='';for(const w of rest.toLowerCase().split(/[\s()]+/)){if(CLASS_WORDS[w]){cls=CLASS_WORDS[w];break}}
+  return{name:name.slice(0,40),cls,role:guessRole(rest)}}).filter(x=>x.name)}
+async function addPugs(n0,list){const n=D.nights[n0.id]||n0;const L=lineupOf(n);const ids=L?[...L]:null;const att={};let order=Math.max(0,...players().map(p=>+p.order||0));const names=[];
+  await tx('Added '+list.map(x=>x.name).join(', ')+' to the raid ('+fmt(n.date)+')',async()=>{
+    for(const x of list){const ex=players().find(p=>normName(p.name)===normName(x.name));let id;
+      if(ex){id=ex.id;if(ex.active===false)await W('update','players/'+id,{active:true})}
+      else{id=uid('p');order++;await W('set','players/'+id,{name:x.name,cls:x.cls,role:x.role||'',spec:'',notes:'Added as a pug on '+fmt(n.date),active:true,pending:[],order,rank:'Pug',armory:{slug:x.name.toLowerCase().replace(/\s+/g,'-'),region:'us'}})}
+      if(ids&&!ids.includes(id))ids.push(id);if(!(n.attendance||{})[id])att[id]='present';names.push(ex?ex.name:x.name+' (new pug)')}
+    await W('update','nights/'+n.id,Object.assign({attendance:att},ids?{lineup:ids}:{}))});
+  return names}
+function pugDialog(n){const st={name:'',cls:'',role:'',many:'',added:[]};const err=h('p',{class:'small',style:{color:'var(--pen)',margin:'6px 0 0'}});
+  const done=h('div',{class:'small',style:{marginTop:'8px'}});
+  const showDone=()=>done.replaceChildren(...(st.added.length?[h('b',{style:{color:'var(--ok)'}},'✓ Added and marked present: '),st.added.join(', ')]:[]));
+  const nameIn=h('input',{type:'text','aria-label':'Pug name',placeholder:'Character name, e.g. Legendary Goofy',style:{width:'100%'},oninput:e=>{st.name=e.target.value;const known=players().find(p=>normName(p.name)===normName(st.name));if(known&&!st.cls){clsSel.value=known.cls;st.cls=known.cls}},onkeydown:e=>{if(e.key==='Enter')one()}});
+  const clsSel=sel([['','Class…'],...CLASSES.map(c=>[c,c])],'',v=>{st.cls=v},{'aria-label':'Pug class'});
+  const roleSel=sel([['','Role…'],...ROLES.filter(Boolean).map(r=>[r,r])],'',v=>{st.role=v},{'aria-label':'Pug role'});
+  async function one(){err.textContent='';const name=st.name.trim().replace(/\s+/g,' ');if(!name){err.textContent='Type the character’s name.';return nameIn.focus()}
+    const known=players().find(p=>normName(p.name)===normName(name));if(!known&&!st.cls){err.textContent='Pick their class.';return}
+    try{const r=await addPugs(n,[{name,cls:st.cls||(known&&known.cls)||'',role:st.role||(known&&known.role)||''}]);st.added.push(...r);showDone();st.name='';nameIn.value='';st.cls='';clsSel.value='';st.role='';roleSel.value='';nameIn.focus()}catch(e){err.textContent='Couldn’t add: '+((e&&e.message)||e)}}
+  async function many(){err.textContent='';const list=parsePugLines(st.many);if(!list.length){err.textContent='Nothing to add yet.';return}
+    const miss=list.filter(x=>!x.cls&&!players().some(p=>normName(p.name)===normName(x.name)));if(miss.length){err.textContent='Add a class for: '+miss.map(x=>x.name).join(', ');return}
+    try{const r=await addPugs(n,list);st.added.push(...r);showDone();st.many='';manyIn.value=''}catch(e){err.textContent='Couldn’t add: '+((e&&e.message)||e)}}
+  const manyIn=h('textarea',{rows:4,'aria-label':'Several pugs, one per line',placeholder:'Legendary Goofy, Warrior, DPS\nBrooski Mchealz, Priest, Healer',style:{width:'100%'},oninput:e=>{st.many=e.target.value}});
+  modal(h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Add a pug'),h('button',{class:'btn sm',onclick:()=>{closeModal();render()}},'Done')),
+    h('p',{class:'muted small'},'They join tonight’s lineup, marked present, and show up on the council card and in the rolls right away. Someone already on the roster is reused, not duplicated.'),
+    nameIn,h('div',{class:'row',style:{marginTop:'8px'}},clsSel,roleSel,h('button',{class:'btn pri',onclick:one},'Add')),
+    h('details',{style:{marginTop:'12px'}},h('summary',{class:'small'},'Adding several at once?'),h('p',{class:'muted small'},'One per line: name, class, role. Role is optional.'),manyIn,h('button',{class:'btn',style:{marginTop:'6px'},onclick:many},'Add all')),
+    err,done);setTimeout(()=>nameIn.focus(),30)}
+
 function rnAttPanel(n){const a=n.attendance||{};const L=lineupOf(n);
   const row=p=>{const st=a[p.id]||'';return h('tr',{},h('td',{},pname(p)),h('td',{style:{whiteSpace:'nowrap',textAlign:'right'}},['present','late','bench','absent'].map(x=>h('button',{class:st===x?x:'',title:x,'aria-pressed':st===x?'true':'false',style:{width:'32px',height:'30px',marginLeft:'3px'},onclick:()=>setAtt(n,p.id,st===x?'':x)},ATTL[x])),
     L?h('button',{class:'btn sm',title:'Take '+p.name+' out of tonight’s lineup',style:{marginLeft:'6px',minHeight:0,padding:'2px 7px'},onclick:()=>setLineup(n,L.filter(x=>x!==p.id),p.name+' taken out of the lineup')},'✕'):null))};
   if(!L){const marked=active().filter(p=>a[p.id]).length;
-    return h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Who’s here'),h('button',{class:'btn sm',onclick:()=>allPresent(n)},'Everyone present')),
+    return h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Who’s here'),h('div',{class:'row'},h('button',{class:'btn sm',onclick:()=>pugDialog(n)},'+ Add a pug'),h('button',{class:'btn sm',onclick:()=>allPresent(n)},'Everyone present'))),
       h('p',{class:'muted small',style:{margin:'4px 0 6px'}},'This night has no sign-up lineup. ',h('a',{href:'#',onclick:e=>{e.preventDefault();const ids=Object.keys(a).filter(k=>cfg().attended.includes(a[k])&&P(k));setLineup(n,ids,'Lineup set from attendance')}},'Use the '+Object.keys(a).filter(k=>cfg().attended.includes(a[k])).length+' marked as the lineup'),' · '+marked+' of '+active().length+' marked'),
       h('table',{class:'att'},h('tbody',{},active().map(row))),gearSnapRow(n))}
   const ps=L.map(P).filter(Boolean);const others=players().filter(p=>p.active!==false&&!L.includes(p.id));
@@ -650,7 +730,7 @@ function rnAttPanel(n){const a=n.attendance||{};const L=lineupOf(n);
       h('div',{class:'row',style:{marginTop:'6px'}},h('button',{class:'btn sm pri',onclick:async()=>{const ids=[...L];for(const e of joins){const id=await addFromSignup(e);if(!ids.includes(id))ids.push(id)}const a={};ids.forEach(id=>{if(!(n.attendance||{})[id])a[id]='present'});await tx('Added '+joins.length+' late sign-up'+(joins.length===1?'':'s')+' ('+fmt(n.date)+')',()=>W('update','nights/'+n.id,{lineup:ids,attendance:a,raidify:{at:rf.fetchedAt}}))}},'Add to lineup'),h('button',{class:'btn sm',onclick:ackRf},'Ignore'))):null,
     h('p',{class:'muted small',style:{margin:'4px 0 6px'}},ps.length+' in the lineup'+(n.raidify?' from Raidify':'')+' · P present, L late, B bench, A absent. Only the lineup counts for this night.'),
     h('table',{class:'att'},h('tbody',{},ps.map(row))),
-    others.length?h('div',{class:'row',style:{marginTop:'8px'}},sel([['','+ Add someone who didn’t sign up'],...others.map(p=>[p.id,p.name])],'',v=>{if(v)setLineup(n,[...L,v],(P(v)||{}).name+' added to the lineup',v)})):null,
+    h('div',{class:'row',style:{marginTop:'8px'}},h('button',{class:'btn sm pri',onclick:()=>pugDialog(n)},'+ Add a pug'),others.length?sel([['','+ Add someone from the roster'],...others.map(p=>[p.id,p.name])],'',v=>{if(v)setLineup(n,[...L,v],(P(v)||{}).name+' added to the lineup',v)},{'aria-label':'Add someone from the roster'}):null),
     gearSnapRow(n))}
 async function setLineup(n,ids,label,markPresent){const cur=n.attendance||{};const a={};Object.keys(cur).forEach(k=>{if(!ids.includes(k))a[k]=''});if(markPresent&&!cur[markPresent])a[markPresent]='present';await tx(label+' ('+fmt(n.date)+')',()=>W('update','nights/'+n.id,{lineup:ids,attendance:a}))}
 function gearSnapRow(n){const g=n.gear;const rec=recentNight(n);
@@ -686,11 +766,11 @@ function editLoot(l){const d=clean(l);const body=()=>[h('div',{class:'row spread
   h('div',{class:'form'},h('div',{class:'f'},h('label',{},'Date'),h('input',{type:'date',value:d.date,onchange:e=>d.date=e.target.value})),h('div',{class:'f'},h('label',{},'Player'),sel(players().map(p=>[p.id,p.name]),d.playerId,v=>d.playerId=v)),h('div',{class:'f'},h('label',{},'Type'),sel(['',...cfg().lootTypes],d.type,v=>d.type=v)),h('div',{class:'f'},h('label',{},'Boss'),sel(['',...bosses(d.raid)],d.boss,v=>d.boss=v)),
     h('div',{class:'f'},h('label',{},'Raid night'),sel([['','—'],...nights().map(n=>[n.id,fmt(n.date)+' · '+n.raid])],d.nightId||'',v=>d.nightId=v||null))),
   h('div',{class:'f',style:{marginTop:'12px'}},h('label',{},'Note'),h('input',{type:'text',value:d.note||'',oninput:e=>d.note=e.target.value})),
-  l.penaltyGiven?h('p',{class:'muted small'},(P(l.playerId)&&(P(l.playerId).pending||[]).some(x=>x.lootId===l.id))?'If you change the player, their −'+l.penaltyGiven+' moves with the item.':'The −'+l.penaltyGiven+' from this item was already used on a roll, so changing the player won’t move it.'):null,
+  l.penaltyGiven?h('p',{class:'muted small'},(P(l.playerId)&&(P(l.playerId).pending||[]).some(x=>x.lootId===l.id))?'If you change the player, their −'+l.penaltyGiven+' moves with the item.':(keepPen()?'The −'+l.penaltyGiven+' from this item was already cleared, so changing the player won’t move it.':'The −'+l.penaltyGiven+' from this item was already used on a roll, so changing the player won’t move it.')):null,
   h('button',{class:'btn pri',onclick:async()=>{const id=d.id;delete d.id;const from=P(l.playerId),to=P(d.playerId);const pe=from&&(from.pending||[]).find(x=>x.lootId===id);const moving=from&&to&&from.id!==to.id&&pe;
     await tx('Edited loot: '+d.item.name+(from&&to&&from.id!==to.id?' ('+from.name+' → '+to.name+')':''),async()=>{await W('set','loot/'+id,d);
       if(moving){await setPending(from,(from.pending||[]).filter(x=>x.lootId!==id));await logPen(from.id,-pe.amount,'Moved to '+to.name+': '+d.item.name);
-        const nl=cfg().penaltyStacks?(to.pending||[]).concat([Object.assign({},pe)]):[Object.assign({},pe)];await setPending(to,nl);await logPen(to.id,pe.amount,'Moved from '+from.name+': '+d.item.name)}});
+        const nl=stacks()?(to.pending||[]).concat([Object.assign({},pe)]):[Object.assign({},pe)];await setPending(to,nl);await logPen(to.id,pe.amount,'Moved from '+from.name+': '+d.item.name)}});
     closeModal();toast(moving?'Saved: the −'+pe.amount+' moved to '+to.name:'Saved')}},'Save changes')];modal(body())}
 async function delLoot(l){const p=P(l.playerId);if(!await ask('Delete this entry?',`${l.item.name} → ${p?p.name:'player'} (${fmt(l.date)}).`,'Delete'))return;await tx('Deleted loot: '+l.item.name+' → '+(p?p.name:'?'),async()=>{await W('delete','loot/'+l.id);if(p&&(p.pending||[]).some(x=>x.lootId===l.id)){await setPending(p,p.pending.filter(x=>x.lootId!==l.id));await logPen(p.id,-(l.penaltyGiven||0),'Removed with deleted entry: '+l.item.name)}});toast('Deleted')}
 
@@ -753,7 +833,7 @@ function linkItem(it){modal(h('div',{class:'row spread'},h('h2',{style:{margin:0
 
 // ---- Hand out loot (officers)
 function newSession(){const t=nights().find(n=>n.date===raidDay());return{item:null,raid:(t&&t.raid)||cfg().defaultRaid||raidNames()[0]||'',boss:'',nightId:t?t.id:'',rolls:{},rolling:{},winner:'',type:cfg().lootTypes[0],note:'',give:null}}
-V.handout=()=>{if(!canWrite)return viewOnly();const amt=cfg().penaltyAmount;return[h('h1',{},'Hand out loot'),h('p',{class:'lead'},`Pick the drop, enter the /roll results, and let the council decide. A pending −${amt} comes off that player’s roll and is used up once they roll. On raid night, the Raid night tab has all of this on one screen.`),handoutGrid({})]};
+V.handout=()=>{if(!canWrite)return viewOnly();const amt=cfg().penaltyAmount;return[h('h1',{},'Hand out loot'),h('p',{class:'lead'},`Pick the drop, enter the /roll results, and let the council decide. ${keepPen()?`Each item a raider wins adds −${amt} to their rolls (two items = −${2*amt}), and it stays until an officer clears it.`:`A pending −${amt} comes off that player’s roll and is used up once they roll.`} On raid night, the Raid night tab has all of this on one screen.`),handoutGrid({})]};
 function handoutGrid(opt){if(!session)session=newSession();const s=session,c=cfg(),amt=+c.penaltyAmount||0;const n=D.nights[s.nightId];const bisNeed=bisFor(s.item);const known0=s.item?catOf(s.item):null;const hs=hereSet(n);const pool=active().filter(p=>!hs||showAllHere||hs.has(p.id)||p.id===s.winner);
   const rows=pool.map(p=>{const raw=s.rolls[p.id];const has=raw!==undefined&&raw!==''&&!isNaN(+raw);const pe=pen(p);const st=stats(p);const wants=s.item?Object.values(D.wishlist).filter(w=>w.playerId===p.id&&same(w.item,s.item)):[];const bisSlot=(bisNeed.find(x=>x.p.id===p.id)||{}).slot;return{p,raw:has?+raw:null,pe,adj:has?+raw-pe:null,st,wants,bisSlot,here:n?(n.attendance||{})[p.id]:''}});
   const rolled=rows.filter(r=>r.adj!==null);const best=rolled.length?Math.max(...rolled.map(r=>r.adj)):null;const top=rolled.filter(r=>r.adj===best).map(r=>r.p.id);
@@ -771,7 +851,7 @@ function handoutGrid(opt){if(!session)session=newSession();const s=session,c=cfg
           bisNeed.filter(x=>!hs||hs.has(x.p.id)).length?h('div',{class:'small',style:{marginTop:'6px'}},'BiS for: ',bisNeed.filter(x=>!hs||hs.has(x.p.id)).map((x,i)=>[i?', ':'',pname(x.p),' (',x.slot,')'])):null):null,
         !s.item&&known.length?h('div',{},h('div',{class:'muted small',style:{marginBottom:'6px'}},'Known drops from '+s.boss+':'),h('div',{class:'row'},known.map(i=>h('button',{class:'btn sm',onclick:()=>{s.item={id:i.id,name:i.name,quality:i.quality};render()}},itemEl(i))))):null),
       councilPanel(s,n),
-      h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{},'2. Rolls'),h('div',{class:'row'},hs?h('button',{class:'btn sm',title:'Only raiders marked Present or Late in Who’s here are listed',onclick:()=>{showAllHere=!showAllHere;render()}},showAllHere?'Only the '+hs.size+' here':'Show all '+active().length):null,h('button',{class:'btn sm',onclick:()=>{rows.forEach(r=>{if(s.rolling[r.p.id]&&(s.rolls[r.p.id]===undefined||s.rolls[r.p.id]===''))s.rolls[r.p.id]=1+Math.floor(Math.random()*100)});s.winner='';render()}},'Roll for ticked'),h('button',{class:'btn sm',onclick:()=>{s.rolls={};s.rolling={};s.winner='';render()}},'Clear'))),
+      h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{},'2. Rolls'),h('div',{class:'row'},hs?h('button',{class:'btn sm',title:'Only raiders marked Present or Late in Who’s here are listed',onclick:()=>{showAllHere=!showAllHere;render()}},showAllHere?'Only the '+hs.size+' here':'Show all '+active().length):null,h('button',{class:'btn sm',onclick:()=>{rows.forEach(r=>{if(s.rolling[r.p.id]&&(s.rolls[r.p.id]===undefined||s.rolls[r.p.id]===''))s.rolls[r.p.id]=1+Math.floor(Math.random()*100)});s.winner='';render()}},'Roll for ticked'),h('button',{class:'btn sm',onclick:()=>{s.rolls={};s.rolling={};s.winner='';render()}},'Clear'),n?h('button',{class:'btn sm',title:'Someone rolling isn’t listed? Add them',onclick:()=>pugDialog(n)},'+ Add a pug'):null)),
         h('div',{class:'scroll'},h('table',{},h('thead',{},h('tr',{},h('th',{},'In'),h('th',{},'Player'),h('th',{class:'n'},'Roll'),h('th',{class:'n'},'Penalty'),h('th',{class:'n'},'Result'),h('th',{class:'n'},'Items'),h('th',{},'Last item'))),
           h('tbody',{},rows.map(r=>h('tr',{class:r.adj!==null&&r.adj===best?'best':''},h('td',{},h('input',{type:'checkbox','aria-label':'Rolling',checked:!!s.rolling[r.p.id]||r.raw!==null,onchange:e=>{s.rolling[r.p.id]=e.target.checked;if(!e.target.checked)delete s.rolls[r.p.id];render()}})),
             h('td',{},pname(r.p,true),r.bisSlot?h('div',{class:'small',style:{color:'var(--ok)',fontWeight:600}},'BiS ('+r.bisSlot+')'):null,r.wants.length?h('div',{class:'small',style:{color:'var(--accent)'}},'★ wishlisted ('+r.wants[0].priority+')'):null,r.here==='absent'?h('div',{class:'muted small'},'marked absent'):null),
@@ -782,7 +862,7 @@ function handoutGrid(opt){if(!session)session=newSession();const s=session,c=cfg
       h('div',{class:'panel stack'},h('h2',{},'3. Award'),
         h('div',{class:'f'},h('label',{},'Winner'),sel([['','— choose —'],...pool.map(p=>[p.id,p.name+(top.includes(p.id)?'  ★ top roll':'')])],s.winner,v=>{s.winner=v;render()})),
         h('div',{class:'f'},h('label',{},'Type'),sel(c.lootTypes,s.type,v=>{s.type=v;s.give=null;render()})),
-        h('label',{class:'chk'},h('input',{type:'checkbox',checked:give,onchange:e=>{s.give=e.target.checked;render()}}),`Winner gets −${amt} on their next roll`),
+        h('label',{class:'chk'},h('input',{type:'checkbox',checked:give,onchange:e=>{s.give=e.target.checked;render()}}),keepPen()?`Winner gets another −${amt} (it adds up)`:`Winner gets −${amt} on their next roll`),
         h('div',{class:'f'},h('label',{},'Council note (optional)'),h('input',{type:'text',value:s.note,placeholder:'e.g. BiS for tank, agreed 3–1',oninput:e=>s.note=e.target.value})),
         !s.nightId?h('p',{class:'small',style:{color:'var(--pen)',margin:0}},'Pick or start a raid night so this shows in the raid history.'):null,
         h('button',{class:'btn pri',disabled:!s.item||!s.winner,onclick:e=>{e.target.disabled=true;award(give)}},'Award item'),
@@ -793,12 +873,12 @@ async function award(give){const s=session,c=cfg(),amt=+c.penaltyAmount||0,win=P
     const rolls=rolled.map(p=>{const pe=pen(p);return{p:p.id,roll:+s.rolls[p.id],pen:pe,adj:+s.rolls[p.id]-pe}});
     const k=await rememberItem(s.item,{raid:s.raid,boss:s.boss});const n=D.nights[s.nightId];
     await W('set','loot/'+id,{date:n?n.date:raidDay(),nightId:s.nightId||null,raid:s.raid,boss:s.boss,item:{id:k.id,name:k.name,quality:k.quality},playerId:win.id,type:s.type,roll:s.rolls[win.id]!==undefined&&s.rolls[win.id]!==''?+s.rolls[win.id]:null,rolls,penaltyGiven:give?amt:0,note:s.note,council:snap,at:Date.now(),by:me||null});
-    for(const p of rolled)await usePending(P(p.id),'Used on roll for '+k.name);
+    if(!keepPen())for(const p of rolled)await usePending(P(p.id),'Used on roll for '+k.name);
     const winRolled=rolled.some(p=>p.id===win.id);
-    if(give)await addPending(P(win.id),amt,id,'Won '+k.name,winRolled?[]:null);
+    if(give)await addPending(P(win.id),amt,id,'Won '+k.name,(!keepPen()&&winRolled)?[]:null);
     if(['Main spec','Tier'].includes(s.type)){const r=bisOf(win).rows.find(x=>same(x.e.item,k));const ck=catOf(k);const sl=r?r.slot:(ck&&SLOTS.includes(ck.slot)?ck.slot:null);
       if(sl)await W('update','players/'+win.id,{gear:{[sl]:{item:{id:k.id||null,name:k.name,quality:k.quality??null},at:Date.now(),lootId:id}}})}
-    toast(k.name+' → '+win.name+(give?` (−${amt} next roll)`:''))},{lootId:id});
+    toast(k.name+' → '+win.name+(give?(keepPen()?` (now −${pen(P(win.id))})`:` (−${amt} next roll)`):''))},{lootId:id});
     try{const nn=D.nights[s.nightId];if(nn&&s.item)vdoc(nn,s.item,{open:false})}catch(e){}
     const keep={raid:s.raid,boss:s.boss,nightId:s.nightId};session=Object.assign(newSession(),keep);render()}
   catch(e){render()}}
@@ -839,22 +919,22 @@ function councilPanel(s,n){if(!s.item)return null;const extra=[...Object.keys(s.
         line('Attendance',c.s.pct==null?h('span',{class:'muted'},'No nights yet'):c.s.pct+'% ('+c.s.att+'/'+c.s.marked+')',c.rf?h('span',{class:'muted'},' · Raidify '+c.rf.attendancePercent+'%'):null),
         line('Waiting',w.tonight.length?h('b',{},'Won '+w.tonight.length+' tonight'):w.last?(w.since?h('b',{},w.since+' raid'+(w.since===1?'':'s')+' since last item'):'Got an item last raid'):h('b',{},'No items yet'),h('span',{class:'muted'},' · '+w.total+' total')),
         (v=>!v.n?null:line('Loot value',fmtV(v.v)+' from '+v.n+' item'+(v.n===1?'':'s')+(seasonName()?' this phase':'')+(altsOf(c.p).length?' (incl. alts)':'')))(valueOf(c.p,true)),(o=>o?line('🔒 Note',h('span',{class:'muted'},String(o.text).slice(0,90))):null)(lastONote(c.p)),
-        line('Next roll',c.pen?h('span',{class:'pill pen',title:(c.p.pending||[]).map(x=>x.reason+' ('+fmt(x.date)+')').join(', ')},'−'+c.pen+' waiting'):h('span',{style:{color:'var(--ok)'}},'No −'+amt),c.pen&&c.p.pending&&c.p.pending[0]?h('span',{class:'muted'},' ',(c.p.pending[0].reason||'').replace(/^Won /,'from ')):null),
+        line(keepPen()?'Penalty':'Next roll',c.pen?h('span',{class:'pill pen',title:(c.p.pending||[]).map(x=>x.reason+' ('+fmt(x.date)+')').join(', ')},'−'+c.pen+' waiting'):h('span',{style:{color:'var(--ok)'}},'No −'+amt),c.pen&&c.p.pending&&c.p.pending[0]?h('span',{class:'muted'},' ',(c.p.pending[0].reason||'').replace(/^Won /,'from ')):null),
         w.benched?line('Bench',h('span',{style:{color:'var(--warn)'}},'Benched '+w.benched+' of the last '+w.recentN)):null)}))
       :h('p',{class:'muted small'},'Nobody here has this on their BiS list or wishlist. Tick raiders in Rolls below to compare them here.'))}
 function councilSnap(p,it,n){const c=councilOf(p,it,n);return{need:c.need==='bis'?'BiS ('+c.u.slot+')':c.wish?'Wishlist: '+(c.wish.priority||''):'',since:c.w.last?c.w.since:null,att:c.s.pct,hadPen:c.pen,bisBefore:c.u.bisNow??null,bisAfter:c.u.bisAfter}}
 
 // −20 check: replays the penalty history and compares it with what each player has waiting
-function penCheck(){const stk=cfg().penaltyStacks;const out=[];
+function penCheck(){const stk=stacks();const out=[];
   players().forEach(p=>{const g=Object.values(D.plog).filter(x=>x.playerId===p.id).sort((a,b)=>(a.at||0)-(b.at||0));let bal=0;
-    g.forEach(x=>{const c=+x.change||0;if(c>0)bal=stk?bal+c:c;else bal=Math.max(0,bal+c)});
+    g.forEach(x=>{const c=+x.change||0;if(x.setTo!=null)bal=+x.setTo||0;else if(c>0)bal=stk?bal+c:c;else bal=Math.max(0,bal+c)});
     if(bal!==pen(p))out.push({p,kind:'bal',expected:bal,have:pen(p)})});
   loots().filter(l=>+l.penaltyGiven>0).forEach(l=>{const ok=Object.values(D.plog).some(g=>g.playerId===l.playerId&&+g.change>0&&(g.reason||'').includes(l.item.name));if(!ok&&P(l.playerId))out.push({p:P(l.playerId),kind:'nolog',l})});
   return out}
 async function fixPen(x){const amt=x.expected;const l=loots().find(y=>y.playerId===x.p.id&&+y.penaltyGiven>0);
   await tx('Set '+x.p.name+'’s next-roll penalty to '+(amt?'−'+amt:'none')+' to match the history',()=>setPending(x.p,amt?[{amount:amt,lootId:l?l.id:null,date:today(),reason:l?'Won '+l.item.name:'Matched to the penalty history'}]:[]));toast('Fixed')}
 function penCheckBox(compact){const iss=penCheck();const amt=cfg().penaltyAmount;const given=loots().filter(l=>+l.penaltyGiven>0).length;
-  if(!iss.length)return h('div',{class:'small',style:{color:'var(--ok)'}},'✓ Every −'+amt+' matches the loot log ('+given+' given, '+active().filter(p=>pen(p)).length+' still waiting on a roll).');
+  if(!iss.length)return h('div',{class:'small',style:{color:'var(--ok)'}},'✓ Every −'+amt+' matches the loot log ('+given+' given, '+active().filter(p=>pen(p)).length+(keepPen()?' carrying a penalty).':' still waiting on a roll).'));
   if(compact)return h('div',{class:'small',style:{color:'var(--pen)'}},iss.length+' −'+amt+' record'+(iss.length===1?'':'s')+' don’t match the loot log. ',h('a',{href:'#loot'},'Check them in the Loot log'));
   return h('div',{style:{padding:'10px 12px',border:'1px solid var(--pen)',borderRadius:'10px',background:'var(--pen-bg)'}},h('b',{},'−'+amt+' check: '+iss.length+' thing'+(iss.length===1?'':'s')+' to look at'),
     iss.map(x=>h('div',{class:'row spread small',style:{marginTop:'6px'}},x.kind==='bal'?h('span',{},pname(x.p),' has ',x.have?'−'+x.have:'no penalty',' waiting, but the penalty history says ',x.expected?'−'+x.expected:'none','.')
@@ -863,8 +943,8 @@ function penCheckBox(compact){const iss=penCheck();const amt=cfg().penaltyAmount
 function penBoard(n){const hs=hereSet(n);const amt=cfg().penaltyAmount;const won=loots().filter(l=>l.nightId===n.id&&+l.penaltyGiven>0);
   const here=active().filter(p=>pen(p)&&(!hs||hs.has(p.id)));const away=active().filter(p=>pen(p)&&hs&&!hs.has(p.id));
   const why=p=>{const x=(p.pending||[])[0];return x?h('span',{class:'muted small'},' '+(x.reason||'').replace(/^Won /,'')+(x.date?' · '+fmt(x.date):'')):null};
-  return h('div',{class:'panel'},h('h2',{},'−'+amt+' tracker'),h('p',{class:'muted small',style:{marginTop:'-6px'}},'A −'+amt+' comes off the player’s next /roll and is then used up. Winning an item gives a new one.'),
-    h('div',{class:'small',style:{fontWeight:600,margin:'6px 0 4px'}},'Here tonight with −'+amt+' on their next roll'),
+  return h('div',{class:'panel'},h('h2',{},'−'+amt+' tracker'),h('p',{class:'muted small',style:{marginTop:'-6px'}},(keepPen()?'Each item won adds −'+amt+' to that raider’s rolls. It stays until an officer clears it.':'A −'+amt+' comes off the player’s next /roll and is then used up. Winning an item gives a new one.')),
+    h('div',{class:'small',style:{fontWeight:600,margin:'6px 0 4px'}},(keepPen()?'Here tonight carrying a penalty':'Here tonight with −'+amt+' on their next roll')),
     here.length?here.map(p=>h('div',{class:'row',style:{padding:'3px 0',gap:'6px'}},h('span',{class:'pill pen'},'−'+pen(p)),pname(p),why(p))):h('div',{class:'muted small'},'Nobody here has one.'),
     won.length?[h('div',{class:'small',style:{fontWeight:600,margin:'10px 0 4px'}},'Earned tonight'),won.map(l=>{const p=P(l.playerId);const still=p&&(p.pending||[]).some(x=>x.lootId===l.id);return h('div',{class:'row small',style:{padding:'3px 0',gap:'6px'}},pname(p),h('span',{class:'muted'},'for'),itemEl(l.item),h('span',{class:'muted'},still?'· waiting':'· already used'))})]:null,
     away.length?h('div',{class:'muted small',style:{marginTop:'10px'}},'Not here, still carrying one: ',away.map((p,i)=>[i?', ':'',pname(p)])):null,
@@ -924,7 +1004,7 @@ function drawRecap(R,ctx,W){const pad=48,SANS='Inter, "Segoe UI", system-ui, san
   if(R.n.notes){section('NOTES');ctx.font='italic 500 17px '+SANS;const words=String(R.n.notes).split(/\s+/);let line='',lines=[];words.forEach(w=>{const t=line?line+' '+w:w;if(ctx.measureText(t).width>W-2*pad){lines.push(line);line=w}else line=t});if(line)lines.push(line);lines=lines.slice(0,4);
     lines.forEach((t,i)=>{if(draw)T(t,pad,y+20+i*26,'italic 500 17px '+SANS,'#d6d0e6')});y+=lines.length*26}
   // footer
-  y+=36;if(draw){ctx.fillStyle='#2c2740';ctx.fillRect(pad,y,W-2*pad,1);T(R.c.guild+' · loot council',pad,y+30,'600 15px '+SANS,'#8f88a8');T('Loot council: winner takes −'+amt+' on their next roll',W-pad,y+30,'500 15px '+SANS,'#6a6380','right')}y+=52;
+  y+=36;if(draw){ctx.fillStyle='#2c2740';ctx.fillRect(pad,y,W-2*pad,1);T(R.c.guild+' · loot council',pad,y+30,'600 15px '+SANS,'#8f88a8');T(keepPen()?'Loot council: each item won adds −'+amt+' to rolls':'Loot council: winner takes −'+amt+' on their next roll',W-pad,y+30,'500 15px '+SANS,'#6a6380','right')}y+=52;
   return y}
 async function recapCanvas(n){try{await Promise.race([Promise.all(['700 52px Cinzel','700 22px Cinzel','500 20px Inter','600 18px Inter','700 21px Inter'].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,1500))])}catch(e){}
   const R=recapData(n),W=1200;const m=document.createElement('canvas');m.width=W;m.height=10;const H=Math.ceil(drawRecap(R,m.getContext('2d'),W));
@@ -1085,7 +1165,7 @@ function preText(C){const g=byRole(C.people);const c=cfg();const amt=c.penaltyAm
   if(g[''].length)L.push('**Others:** '+g[''].map(x=>x.name).join(', '));
   if(C.standby.length)L.push('**Standby:** '+C.standby.map(x=>x.name).join(', '));
   const bs=bossList(C.raid);if(bs.length)L.push('','**Bosses:** '+bs.join(' → '));
-  const pens=C.people.filter(x=>x.p&&pen(x.p));if(pens.length)L.push('**−'+amt+' on next roll:** '+pens.map(x=>x.name).join(', '));
+  const pens=C.people.filter(x=>x.p&&pen(x.p));if(pens.length)L.push(keepPen()?'**Roll penalties:** '+pens.map(x=>x.name+' (−'+pen(x.p)+')').join(', '):'**−'+amt+' on next roll:** '+pens.map(x=>x.name).join(', '));
   const{gs}=groupsOf(C);if(C.people.length>5)L.push('','**Groups**',groupsText(C,gs));
   const gl=goalOf(C.date,C.raid);if(gl.text||gl.target)L.push('**Goal tonight:** '+(gl.text||gl.target+' bosses'));const pr=rinfo(C.raid).prep;if(pr)L.push('**Prep:** '+pr);
   L.push('',rp.reminder||DEF_REMIND);return L.join('\n')}
@@ -1284,7 +1364,7 @@ V.me=()=>{const amt=cfg().penaltyAmount;const head=[h('h1',{},'My raider page'),
   return[...head,denied,
     h('div',{class:'row spread'},h('h2',{style:{margin:0,fontSize:'22px',color:CLASS_COLORS[p.cls]||'inherit'}},p.name,h('span',{class:'muted small',style:{fontWeight:400,marginLeft:'8px'}},[p.cls,p.spec].filter(Boolean).join(' · '))),
       h('div',{class:'row'},h('a',{href:'#player-'+p.id,class:'btn sm'},'Full player page'),h('button',{class:'btn sm',onclick:async()=>{if(await ask('Pick a different character?','Your wishlist request stays, but an officer will see the new character.','Change'))saveMyReq({playerId:''})}},'Not you?'))),
-    h('div',{class:'kpis',style:{marginTop:'12px'}},h('div',{class:'kpi'},h('b',{style:{color:pe?'var(--pen)':'var(--ok)'}},pe?'−'+pe:'None'),h('span',{},pe?'Comes off your next /roll':'No penalty on your next roll')),kpi(b.pct==null?'—':b.pct+'%','BiS ('+b.have+' of '+b.set+' slots)'),kpi(s.pct==null?'—':s.pct+'%','Attendance'),kpi(s.total,'Items received')),
+    h('div',{class:'kpis',style:{marginTop:'12px'}},h('div',{class:'kpi'},h('b',{style:{color:pe?'var(--pen)':'var(--ok)'}},pe?'−'+pe:'None'),h('span',{},keepPen()?(pe?'Comes off every /roll until an officer clears it':'No roll penalty'):(pe?'Comes off your next /roll':'No penalty on your next roll'))),kpi(b.pct==null?'—':b.pct+'%','BiS ('+b.have+' of '+b.set+' slots)'),kpi(s.pct==null?'—':s.pct+'%','Attendance'),kpi(s.total,'Items received')),
     h('div',{class:'grid gm'},h('div',{},
       h('div',{class:'panel stack'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'My wishlist request'),h('span',{class:'muted small'},items.length+'/15')),
         items.length?h('div',{class:'scroll'},h('table',{class:'stack'},h('thead',{},h('tr',{},['Item','Priority','Note','Status',''].map(t=>h('th',{},t)))),h('tbody',{},items.map((x,i)=>{const st=reqStatus(p.id,x.item,me);const k=catOf(x.item)||{};const R=RSTAT[st];
@@ -1399,7 +1479,7 @@ function nextRaidCard(){const t=nights().find(n=>n.date===raidDay());const up=up
   if(!x)return null;const me_=myP();const pe=me_?pen(me_):0;const amt=cfg().penaltyAmount;
   return h('div',{class:'panel',style:{display:'flex',flexWrap:'wrap',gap:'12px',alignItems:'center',justifyContent:'space-between',borderColor:'var(--accent)'}},
     h('div',{},h('div',{class:'small muted'},x.live?'Raiding tonight':'Next raid'),h('div',{style:{fontSize:'20px',fontWeight:700}},x.raid),h('div',{class:'small'},fmt(x.date,true)+(x.time?' · '+hm(x.time):'')+' · '+x.n+'/'+x.of+' '+(x.live?'in the lineup':'signed up')),
-      me_?h('div',{class:'small',style:{marginTop:'4px',color:pe?'var(--pen)':'var(--ok)'}},me_.name+': '+(pe?'−'+pe+' on your next roll':'no penalty on your next roll')):null),
+      me_?h('div',{class:'small',style:{marginTop:'4px',color:pe?'var(--pen)':'var(--ok)'}},me_.name+': '+(keepPen()?(pe?'−'+pe+' on your rolls':'no roll penalty'):(pe?'−'+pe+' on your next roll':'no penalty on your next roll'))):null),
     h('div',{class:'row'},safeUrl(x.url)?h('a',{class:'btn',href:safeUrl(x.url),target:'_blank',rel:'noopener'},'Sign up on Raidify'):null,h('a',{class:'btn',href:'#assign'},'Boss assignments'),h('a',{class:'btn pri',href:'#me'},'My raider page')))}
 
 // full backup
@@ -1610,7 +1690,7 @@ V.sheet=()=>{if(!canWrite)return viewOnly();const C=sheetCtx();if(!C)return[h('h
         h('div',{class:'panel'},h('h2',{},'Comp'),h('div',{class:'small'},RORDER.map(r=>{const have=byRole(C.people)[r].length,need=roleTargets(size)[r];return h('div',{class:'row spread'},h('span',{},ROLE_SHORT[r]),h('b',{style:{color:have>=need?'var(--ok)':'var(--pen)'}},have+'/'+need))})),
           miss.length?h('div',{class:'small',style:{marginTop:'8px'}},h('b',{style:{color:'var(--pen)'}},'Missing: '),miss.map(b=>b.k).join(', ')):h('div',{class:'small',style:{marginTop:'8px',color:'var(--ok)'}},'✓ All key buffs covered'),
           C.standby.length?h('div',{class:'small',style:{marginTop:'6px'}},h('b',{},'Standby: '),C.standby.map(x=>x.name.split(' ')[0]).join(', ')):null),
-        pens.length?h('div',{class:'panel'},h('h2',{},'−'+amt+' on next roll'),h('div',{class:'small'},pens.map((x,i)=>[i?', ':'',personEl(x)]))):null,
+        pens.length?h('div',{class:'panel'},h('h2',{},keepPen()?'Carrying a penalty':'−'+amt+' on next roll'),h('div',{class:'small'},pens.map((x,i)=>[i?', ':'',personEl(x),keepPen()?' (−'+pen(x.p)+')':'']))):null,
         info.prep?h('div',{class:'panel'},h('h2',{},'Prep'),h('p',{class:'small',style:{margin:0,whiteSpace:'pre-wrap'}},info.prep)):null,
         C.people.length>5?h('div',{class:'panel'},h('h2',{},'Groups'),h('pre',{class:'small',style:{margin:0,whiteSpace:'pre-wrap',fontFamily:'inherit'}},groupsText(C,gs))):null))]};
 // ---- raider page: flex roles and away dates
@@ -1631,13 +1711,14 @@ D.onotes={};
 const seasons=()=>Array.isArray(cfg().seasons)?cfg().seasons.filter(s=>s&&/^\d{4}-\d{2}-\d{2}$/.test(s.start)):[];
 const seasonStart=()=>{const s=seasons();return s.length?s[s.length-1].start:''};
 const seasonName=()=>{const s=seasons();return s.length?(s[s.length-1].name||'This phase'):''};
-let phD={name:'',start:''};
+let phD={name:'',start:'',clear:true};
 function phasePanel(){const ss=seasons();return h('div',{class:'panel stack'},h('h2',{},'Phases'),
   h('p',{class:'muted small',style:{margin:0}},'Starting a new phase restarts item counts, attendance, waits and loot value for the council card and Insights. Nothing is deleted: the loot log and raid history keep everything.'),
   ss.length?h('div',{class:'small'},ss.slice().reverse().map((x,i)=>h('div',{},h('b',{},x.name||'Phase'),' since '+fmt(x.start,true),i===0?h('span',{class:'pill acc',style:{marginLeft:'6px'}},'Current'):null))):h('p',{class:'small muted',style:{margin:0}},'No phases yet: everything counts from the first raid.'),
   h('div',{class:'row'},h('input',{type:'text',placeholder:'Name, e.g. Phase 2',value:phD.name,oninput:e=>phD.name=e.target.value,style:{width:'160px'}}),h('input',{type:'date',value:phD.start||raidDay(),onchange:e=>phD.start=e.target.value,'aria-label':'Phase start'}),
-    h('button',{class:'btn',onclick:async()=>{const start=phD.start||raidDay();if(!/^\d{4}-\d{2}-\d{2}$/.test(start))return toast('Pick a date',true);const name=(phD.name||'Phase '+(ss.length+1)).slice(0,40);if(!await ask('Start '+name+' on '+fmt(start,true)+'?','Item counts, attendance and waits restart from that day. The history stays.','Start phase'))return;
-      await tx('Started '+name,()=>W('update','meta/config',{seasons:[...ss,{name,start}]}));phD={name:'',start:''}}},'Start a new phase')))}
+    keepPen()?h('label',{class:'chk'},h('input',{type:'checkbox',checked:phD.clear,onchange:e=>{phD.clear=e.target.checked}}),'Also clear everyone’s roll penalty'):null,
+    h('button',{class:'btn',onclick:async()=>{const start=phD.start||raidDay();if(!/^\d{4}-\d{2}-\d{2}$/.test(start))return toast('Pick a date',true);const name=(phD.name||'Phase '+(ss.length+1)).slice(0,40);const clr=keepPen()&&phD.clear;if(!await ask('Start '+name+' on '+fmt(start,true)+'?','Item counts, attendance and waits restart from that day. The history stays.'+(clr?' Everyone’s roll penalty goes back to 0.':''),'Start phase'))return;
+      await tx('Started '+name,async()=>{await W('update','meta/config',Object.assign({seasons:[...ss,{name,start}]},clr?{penResetAt:Date.now()}:{}));if(clr)await clearAllPens('New phase: '+name)});phD={name:'',start:'',clear:true}}},'Start a new phase')))}
 
 // ---- mains and alts
 const mainOf=p=>p&&p.mainId&&p.mainId!==p.id&&P(p.mainId)?P(p.mainId):null;
@@ -1738,7 +1819,7 @@ function parseLootImport(text){const R=parseCSV(text);if(R.length<2)return{err:'
     const night=nights().find(n=>n.date===date&&(!raid||n.raid===raid))||null;const type=typeFrom(iR>=0?r[iR]:'');const dup=!!(p&&loots().some(l=>l.playerId===p.id&&same(l.item,item)&&l.date===date));
     return{k,rawP,pid:p?p.id:'',item,date,raid:raid||(night&&night.raid)||'',boss:(iB>=0&&r[iB])||(cat&&cat.boss)||'',night,type,dup,on:!!p&&!dup&&!!item.name,give:cfg().penaltyTypes.includes(type)}});return{rows}}
 async function runImport(){const rows=(adD.rows||[]).filter(r=>r.on&&r.pid&&P(r.pid));if(!rows.length)return toast('Nothing ticked to import',true);const amt=+cfg().penaltyAmount||0;
-  if(!await ask('Import '+rows.length+' item'+(rows.length===1?'':'s')+'?',rows.filter(r=>r.give).length+' winner'+(rows.filter(r=>r.give).length===1?'':'s')+' get −'+amt+' on their next roll. You can undo the import from the Change log.','Import'))return;
+  if(!await ask('Import '+rows.length+' item'+(rows.length===1?'':'s')+'?',rows.filter(r=>r.give).length+' winner'+(rows.filter(r=>r.give).length===1?'':'s')+(keepPen()?' get another −'+amt+'.':' get −'+amt+' on their next roll.')+' You can undo the import from the Change log.','Import'))return;
   await tx('Imported '+rows.length+' item'+(rows.length===1?'':'s')+' from the loot addon',async()=>{let i=0;for(const r of rows){const id=uid('l');const k=await rememberItem(r.item,{raid:r.raid,boss:r.boss});
       await W('set','loot/'+id,{date:r.date,nightId:r.night?r.night.id:null,raid:r.raid,boss:r.boss,item:{id:k.id||null,name:k.name,quality:k.quality??null},playerId:r.pid,type:r.type,roll:null,rolls:[],penaltyGiven:r.give?amt:0,note:'Imported from the loot addon',at:Date.now()+(i++),by:me||null,src:'addon'});
       if(r.give)await addPending(P(r.pid),amt,id,'Won '+k.name)}});adD.rows=null;adD.text='';toast('Imported '+rows.length+' items');render()}
@@ -1769,7 +1850,7 @@ let adReady=0;V.addon=()=>{if(!canWrite)return viewOnly();if(!adReady){adReady=1
 V.help=()=>{const amt=cfg().penaltyAmount;const sec=(t,...k)=>h('div',{class:'panel'},h('h2',{},t),...k);const li=(...k)=>h('li',{style:{margin:'4px 0'}},...k);
   return[h('h1',{},'How this works'),h('p',{class:'lead'},cfg().guild+' runs loot council. Here’s what each part of this page is for.'),
     h('div',{class:'grid g2'},
-      sec('For raiders',h('ul',{class:'small'},li(h('b',{},'Loot council with a −'+amt+': '),'officers decide who gets each item. If you win one, your next /roll has '+amt+' taken off it, and then it’s used up.'),
+      sec('For raiders',h('ul',{class:'small'},li(h('b',{},'Loot council with a −'+amt+': '),(keepPen()?'officers decide who gets each item. Each item you win takes '+amt+' off your /rolls (two items = '+2*amt+'), until an officer clears it.':'officers decide who gets each item. If you win one, your next /roll has '+amt+' taken off it, and then it’s used up.')),
         li(h('b',{},'My raider page: '),'pick your character once. Add the items you want (your BiS items are one click), say which roles you can also play, the days you can’t make it, your attunements and your professions.'),
         li(h('b',{},'Your wishlist: '),'an officer approves each item. Approved items put you on the council card when they drop.'),
         li(h('b',{},'Assignments: '),'who tanks, heals and interrupts on each boss, the plan, and a positioning map.'),
@@ -1792,7 +1873,7 @@ function backupBanner(){if(!canWrite)return null;const t=lastBackup();if(t&&Date
 V.roster=()=>{if(!canWrite)return viewOnly();const draft={name:'',cls:'Warrior',role:''};const up=(p,k,v)=>W('update','players/'+p.id,{[k]:v});const amt=cfg().penaltyAmount;
   const add=async()=>{if(!draft.name.trim())return toast('Type a name',true);await W('set','players/'+uid('p'),{name:draft.name.trim(),cls:draft.cls,role:draft.role,spec:'',notes:'',active:true,pending:[],order:players().length+1})};
   return[h('h1',{},'Roster'),h('p',{class:'lead'},'Changes save as you go. Untick Active instead of removing someone, to keep their history.'),h('div',{class:'row',style:{marginBottom:'12px'}},h('button',{class:'btn',onclick:ranksFromGuild},guildLoaded()?'Set ranks from the guild roster':'Set ranks from Raidify'),h('span',{class:'muted small'},guildLoaded()?'Member if they’re in Dungeons After Midnight on the Blizzard armory, Pug if not (checked '+ago(D.guild.checked)+').':'Fills Member or Pug for anyone without a rank, from Raidify’s “in guild” mark on their sign-ups.')),
-    h('div',{class:'panel'},h('div',{class:'scroll'},h('table',{},h('thead',{},h('tr',{},['Name and public note','Class','Role and spec','Also plays','Rank','Guild','Alt of','Next roll','Active',''].map(t=>h('th',{},t)))),
+    h('div',{class:'panel'},h('div',{class:'scroll'},h('table',{},h('thead',{},h('tr',{},['Name and public note','Class','Role and spec','Also plays','Rank','Guild','Alt of',keepPen()?'Penalty':'Next roll','Active',''].map(t=>h('th',{},t)))),
       h('tbody',{},players().map(p=>h('tr',{class:p.active===false?'off':''},h('td',{},h('div',{style:{display:'flex',flexDirection:'column',gap:'4px'}},h('input',{type:'text','aria-label':'Name',value:p.name,style:{color:CLASS_COLORS[p.cls],fontWeight:600,width:'180px'},onchange:e=>e.target.value.trim()&&up(p,'name',e.target.value.trim())}),h('input',{type:'text','aria-label':'Public note for '+p.name,value:p.notes||'',placeholder:'Public note (everyone sees it)',style:{width:'180px',fontSize:'13px',minHeight:'30px',padding:'4px 8px'},onchange:e=>up(p,'notes',e.target.value)}))),
         h('td',{},sel(CLASSES,p.cls,v=>up(p,'cls',v),{'aria-label':'Class for '+p.name})),h('td',{},h('div',{style:{display:'flex',flexDirection:'column',gap:'4px'}},sel(ROLES,p.role||'',v=>up(p,'role',v),{'aria-label':'Role for '+p.name,style:{width:'130px'}}),h('input',{type:'text','aria-label':'Spec for '+p.name,value:p.spec||'',placeholder:'Spec, e.g. Feral',style:{width:'130px',fontSize:'13px',minHeight:'30px',padding:'4px 8px'},onchange:e=>up(p,'spec',e.target.value)}))),h('td',{},flexEditor(Array.isArray(p.flex)?p.flex:[],v=>up(p,'flex',v))),h('td',{},sel(RANKS.map(r=>[r,r||'—']),rankOf(p),v=>W('update','players/'+p.id,Object.assign({rank:v},v==='Trial'&&!p.trialStart?{trialStart:today()}:{})),{'aria-label':'Rank for '+p.name})),h('td',{},guildCell(p)),h('td',{},sel([['','—'],...players().filter(x=>x.id!==p.id&&!x.mainId).map(x=>[x.id,x.name])],p.mainId||'',v=>up(p,'mainId',v),{'aria-label':'Alt of, for '+p.name,style:{maxWidth:'130px'}})),
         h('td',{},h('div',{class:'row',style:{flexWrap:'nowrap'}},penPill(p),h('button',{class:'btn sm',title:'Add −'+amt,'aria-label':'Add −'+amt+' to '+p.name,onclick:()=>addPending(p,amt,null,'Added by an officer')},'+'),pen(p)?h('button',{class:'btn sm',onclick:()=>usePending(p,'Cleared by an officer')},'Clear'):null)),
@@ -1806,8 +1887,11 @@ V.setup=()=>{if(!canWrite)return viewOnly();const c=cfg();const save=async patch
     h('div',{class:'panel stack'},h('h2',{},'Guild'),h('div',{class:'f'},h('label',{},'Guild name'),h('input',{type:'text',value:c.guild,onchange:e=>save({guild:e.target.value})})),h('div',{class:'f'},h('label',{},'Main raid'),sel(raidNames(),c.defaultRaid,v=>save({defaultRaid:v}))),
       h('div',{class:'f'},h('label',{},'Wowhead section for links'),sel([['forever','WoW Forever'],['classic','Classic Era'],['','Retail']],c.wowhead,v=>save({wowhead:v}))),
       h('div',{class:'row'},h('button',{class:'btn',onclick:downloadBackup},'Download a full backup'),h('span',{class:'muted small'},'Every record as one file, to keep somewhere safe. '+(lastBackup()?'Last one: '+ago(lastBackup())+'.':'None downloaded yet.')))),
-    h('div',{class:'panel stack'},h('h2',{},'Roll penalty'),h('div',{class:'row'},'Winning takes',h('input',{type:'number',min:0,max:100,value:c.penaltyAmount,style:{width:'80px'},onchange:e=>save({penaltyAmount:Math.max(0,+e.target.value||0)})}),'off the next roll.'),
-      h('label',{class:'chk'},h('input',{type:'checkbox',checked:c.penaltyStacks,onchange:e=>save({penaltyStacks:e.target.checked})}),'Stack penalties (two wins before rolling = −'+2*c.penaltyAmount+')'),
+    h('div',{class:'panel stack'},h('h2',{},'Roll penalty'),h('div',{class:'row'},'Each item won takes',h('input',{type:'number',min:0,max:100,value:c.penaltyAmount,style:{width:'80px'},'aria-label':'Penalty per item',onchange:e=>save({penaltyAmount:Math.max(0,+e.target.value||0)})}),'off the winner’s rolls.'),
+      h('div',{class:'f'},h('label',{},'How long it lasts'),sel([['keep','It adds up and stays until an officer clears it (2 items = −'+2*c.penaltyAmount+')'],['roll','It’s used up the next time they roll']],keepPen()?'keep':'roll',v=>save({penaltyMode:v}),{'aria-label':'How long the penalty lasts'})),
+      !keepPen()?h('label',{class:'chk'},h('input',{type:'checkbox',checked:c.penaltyStacks,onchange:e=>save({penaltyStacks:e.target.checked})}),'Stack penalties (two wins before rolling = −'+2*c.penaltyAmount+')'):null,
+      h('div',{class:'row'},h('button',{class:'btn',onclick:recountDialog},'Recount from the loot log…'),h('button',{class:'btn danger',onclick:async()=>{const n=players().filter(p=>pen(p)).length;if(!n)return toast('Nobody has a penalty right now');if(!await ask('Clear everyone’s penalty?',n+' raider'+(n===1?'':'s')+' go back to 0. You can undo this from the Change log.','Clear all'))return;await clearAllPens('Cleared for everyone by an officer');toast('Cleared '+n+' penalties')}},'Clear everyone’s penalty')),
+      h('p',{class:'muted small',style:{margin:0}},'Clear one raider from their player page, or everyone here. Starting a new phase can clear everyone too.'),
       h('label',{class:'chk'},h('input',{type:'checkbox',checked:!!c.memberFirst,onchange:e=>save({memberFirst:e.target.checked})}),'Council card: when need is equal, list members before trials, and trials before pugs'),
       h('div',{class:'muted small'},'Item types that give the penalty:'),h('div',{class:'row'},c.lootTypes.map(t=>h('label',{class:'chk'},h('input',{type:'checkbox',checked:c.penaltyTypes.includes(t),onchange:e=>save({penaltyTypes:e.target.checked?[...new Set([...c.penaltyTypes,t])]:c.penaltyTypes.filter(x=>x!==t)})}),t))),
       h('button',{class:'btn danger',onclick:async()=>{const ps=players().filter(p=>pen(p));if(!ps.length)return toast('Nobody has a penalty pending');if(await ask('Clear everyone’s penalty?',ps.length+' player(s) have one pending.','Clear all'))for(const p of ps)await usePending(p,'Cleared for everyone')}},'Clear everyone’s penalty')),
@@ -1836,7 +1920,7 @@ function drawHeader(){const c=cfg();$('#gname').textContent=c.guild;$('#gsub').t
   const cur=lab[view]||(view==='player'?'Player':'');const nav=$('#nav');const open=nav.classList.contains('open');
   nav.replaceChildren(h('button',{id:'navbtn',type:'button','aria-expanded':open?'true':'false','aria-controls':'navgs',onclick:()=>{nav.classList.toggle('open');$('#navbtn').setAttribute('aria-expanded',nav.classList.contains('open')?'true':'false')}},'☰ Menu',h('span',{class:'cur'},cur)),
     h('div',{class:'gs',id:'navgs',style:{display:''}},groups.map(([gl,ks])=>h('div',{class:'g',role:'group','aria-label':gl},h('span',{class:'gl'},gl),ks.map(link)))))}
-const NAVG=[['Raid',['overview','me','plan','assign','week','raidnight','sheet','handout']],['Loot',['loot','wishlist','bis','items','addon']],['Guild',['history','attendance','roster','insights']],['More',['members','changes','setup','help']]];
+const NAVG=[['Raid',['overview','me','plan','assign','week','raidnight','sheet','handout']],['Loot',['loot','wishlist','bis','items','addon']],['Guild',['history','attendance','roster','insights']],['More',['members','changes','setup','oguide','help']]];
 let pendingRender=false;
 function editing(){const a=document.activeElement;return a&&$('#main').contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox'}
 const okView=v=>!!V[v]||/^player-[A-Za-z0-9]+(~[A-Za-z0-9]+)?$/.test(v);
