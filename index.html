@@ -149,7 +149,7 @@ const SLOTS=['Head','Neck','Shoulder','Back','Chest','Wrist','Hands','Waist','Le
 const TRASH='Trash / other';
 const ATT=['','present','late','bench','absent'];const ATTL={'':'—',present:'P',late:'L',bench:'B',absent:'A'};
 const DEFAULT_CFG={guild:'Dungeons After Midnight',defaultRaid:'Barrow Deeps',penaltyAmount:20,penaltyStacks:false,penaltyMode:'keep',penaltyTypes:['Main spec','Tier','Off spec','Transmog / other'],lootTypes:['Main spec','Tier','Off spec','Transmog / other','Disenchanted / bank'],attended:['present','late','bench'],wowhead:'forever',raids:[{name:'Barrow Deeps',size:10,bosses:['Trash / other']}],keys:[{id:'brooch',name:'Brooch of the Wardens and Watchers',note:'Opens the locked door in Barrow Deeps'},{id:'drakefire',name:'Drakefire Amulet',note:'Onyxia’s Lair attunement'}]};
-const TABS=[['overview','Overview',0],['me','My raider page',0],['plan','Raid plan',1],['assign','Assignments',0],['week','Week plan',0],['raidnight','Raid night',1],['sheet','Raid sheet',1],['history','Raid history',0],['loot','Loot log',0],['insights','Insights',1],['attendance','Attendance',0],['bis','BiS lists',0],['wishlist','Wishlist',0],['items','Items',0],['handout','Hand out loot',1],['addon','Addon sync',1],['roster','Roster',1],['changes','Change log',1],['setup','Setup',1],['help','Help',0],['members','Members',1],['oguide','Officer guide',1]];
+const TABS=[['overview','Overview',0],['me','My raider page',0],['plan','Raid plan',1],['assign','Assignments',0],['week','Week plan',0],['raidnight','Raid night',1],['sheet','Raid sheet',1],['history','Raid history',0],['loot','Loot log',0],['insights','Insights',1],['attendance','Attendance',0],['bis','BiS lists',0],['gear','Gear check',0],['wishlist','Wishlist',0],['items','Items',0],['handout','Hand out loot',1],['addon','Addon sync',1],['roster','Roster',1],['changes','Change log',1],['setup','Setup',1],['help','Help',0],['members','Members',1],['oguide','Officer guide',1]];
 
 // ------------------------------------------------------------------ state
 let db=null,user=null,canWrite=false,canAsk=false,me=null;
@@ -205,8 +205,105 @@ function bisOf0(p){const L=D.bislists[p.bisList];const ov=p.bis||{};const hv=p.b
   const have=rows.filter(r=>r.have).length,pre=rows.filter(r=>r.pre).length,unk=rows.filter(r=>!r.known).length;return{rows,have,pre,unk,set:rows.length,pct:rows.length?Math.round(100*have/rows.length):null,list:L||null}}
 const SHORT={'Head':'Hd','Neck':'Nk','Shoulder':'Sh','Back':'Bk','Chest':'Ch','Wrist':'Wr','Hands':'Ha','Waist':'Wa','Legs':'Lg','Feet':'Ft','Ring 1':'R1','Ring 2':'R2','Trinket 1':'T1','Trinket 2':'T2','Main hand':'MH','Off hand':'OH','Ranged / relic':'Rg'};
 function srcNote(e){return[e.pre||e.score?h('div',{class:'muted small'},e.pre?'Upgrade over '+e.pre:'Raid upgrade',e.score?(e.scoreVs?' · timesaver.gg scores it '+e.score+'% of '+e.scoreVs:' ('+e.score+'% of its score)'):''):null,e.later&&e.later.name?h('div',{class:'muted small',title:'Not counted: this raid isn’t a 10-player raid'},'Later: '+e.later.name+' ('+[e.later.raid,e.later.boss].filter(Boolean).join(' · ')+(e.later.score?', '+e.later.score+'%':'')+')'):null]}
+// ---- enchants. Picks per spec: timesaver.gg WoW Forever enchants tool (data checked 12 Dec 2026) for back, chest, wrist, hands, feet, weapon and off hand;
+// rankedboost.com WoW Forever enchants for necklace, head and legs, and the feral tank list. Officers can change any slot per list on the BiS lists tab.
+const ENCH_SLOTS=['Head','Neck','Shoulder','Back','Chest','Wrist','Hands','Legs','Feet','Main hand','Off hand','Ranged / relic'];
+const EN={'c-agi':['Enchant Cloak - Agility','+5 Agility'],'c-def':['Enchant Cloak - Superior Defense','+70 Armor'],'c-dodge':['Enchant Cloak - Dodge','+1% Dodge'],
+  'ch-stats':['Enchant Chest - Greater Stats','+4 All Stats'],'ch-int':['Enchant Chest - Major Intellect','+10 Intellect'],'ch-sta':['Enchant Chest - Major Stamina','+10 Stamina'],
+  'w-str':['Enchant Bracer - Superior Strength','+9 Strength'],'w-agi':['Enchant Bracer - Superior Agility','+9 Agility'],'w-sp':['Enchant Bracer - Greater Spellpower','+16 Spell Power'],'w-heal':['Enchant Bracer - Healing Power','+24 Healing, +8 Spell Damage'],'w-sta':['Enchant Bracer - Superior Stamina','+9 Stamina'],'w-def':['Enchant Bracer - Superior Deflection','+9 Defense'],
+  'g-str':['Enchant Gloves - Superior Strength','+15 Strength'],'g-agi2':['Enchant Gloves - Greater Agility','+10 Agility'],'g-agi':['Enchant Gloves - Superior Agility','+15 Agility'],'g-heal':['Enchant Gloves - Healing Power','+35 Healing, +12 Spell Damage'],
+  'g-shadow':['Enchant Gloves - Shadow Power','+20 Shadow Damage'],'g-fire':['Enchant Gloves - Fire Power','+20 Fire Damage'],'g-frost':['Enchant Gloves - Frost Power','+20 Frost Damage'],'g-arcane':['Enchant Gloves - Arcane Power','+20 Arcane Damage'],'g-nature':['Enchant Gloves - Natural Power','+20 Nature Damage'],
+  'f-agi':['Enchant Boots - Greater Agility','+7 Agility'],'f-sta':['Enchant Boots - Greater Stamina','+7 Stamina'],'f-spi':['Enchant Boots - Spirit','+5 Spirit'],
+  'm-crus':['Enchant Weapon - Crusader','Crusader'],'m-strike':['Enchant Weapon - Superior Striking','+5 Weapon Damage'],'m-agi':['Enchant Weapon - Agility','+15 Agility'],'m-int':['Enchant Weapon - Mighty Intellect','+22 Intellect'],'m-spi':['Enchant Weapon - Mighty Spirit','+22 Spirit'],
+  'm-sp':['Enchant Weapon - Spell Power','+30 Spell Power'],'m-heal':['Enchant Weapon - Healing Power','+55 Healing, +19 Spell Damage'],
+  '2h-agi':['Enchant 2H Weapon - Agility','+25 Agility'],'2h-blast':['Enchant 2H Weapon - Spellblasting','+65 Spell Power'],'2h-sp':['Enchant 2H Weapon - Mighty Spell Power','+55 Spell Power'],'2h-heal':['Enchant 2H Weapon - Mighty Healing Power','+100 Healing, +34 Spell Damage'],
+  's-sta':['Enchant Shield - Greater Stamina','+9 Stamina'],'s-spi':['Enchant Shield - Superior Spirit','+9 Spirit'],'o-wis':['Enchant Off-Hand - Wisdom','+6 Intellect, +5 Spirit'],
+  'n-str':['Enchant Necklace - Strength','+5 Strength'],'n-agi':['Enchant Necklace - Agility','+5 Agility'],'n-sp':['Enchant Necklace - Spell Power','+6 Spell Power'],'n-heal':['Enchant Necklace - Healing Power','+11 Healing, +4 Spell Damage'],
+  'a-str':['Lesser Arcanum of Voracity','+8 Strength'],'a-agi':['Lesser Arcanum of Voracity','+8 Agility'],'a-sta':['Lesser Arcanum of Voracity','+8 Stamina'],'a-int':['Lesser Arcanum of Voracity','+8 Intellect'],'a-ten':['Lesser Arcanum of Tenacity','+125 Armor'],'a-focus':['Arcanum of Focus','+8 Spell Power']};
+const EN_LATER={'m-sp':'Molten Core','m-heal':'Molten Core','g-agi':'Ahn’Qiraj','g-heal':'Ahn’Qiraj','g-shadow':'Ahn’Qiraj','g-fire':'Ahn’Qiraj','g-frost':'Ahn’Qiraj','w-agi':'no known source yet'};
+const ENCH_PICK={Back:['c-agi','c-def','c-dodge'],Chest:['ch-stats','ch-int','ch-sta'],Wrist:['w-str','w-agi','w-sp','w-heal','w-sta','w-def'],Hands:['g-str','g-agi2','g-agi','g-heal','g-shadow','g-fire','g-frost','g-arcane','g-nature'],Feet:['f-agi','f-sta','f-spi'],
+  'Main hand':['m-crus','m-strike','m-agi','m-int','m-spi','m-sp','m-heal','2h-agi','2h-blast','2h-sp','2h-heal'],'Off hand':['s-sta','s-spi','o-wis','m-crus','m-strike','m-agi'],Neck:['n-str','n-agi','n-sp','n-heal'],Head:['a-str','a-agi','a-sta','a-int','a-ten','a-focus'],Legs:['a-str','a-agi','a-sta','a-int','a-ten','a-focus']};
+const ESPEC=(()=>{const X=(...o)=>Object.assign({},...o);const HL=k=>({Head:k,Legs:k});
+  const CAST=X({Back:'c-def',Chest:'ch-int',Wrist:'w-sp',Feet:'f-sta','Main hand':{now:'m-int',now2h:'2h-sp',later:'m-sp'},'Off hand':'o-wis',Neck:'n-sp'},HL({now:'a-focus',alt:['a-int']}));
+  const HEAL=X({Back:'c-def',Chest:'ch-int',Wrist:'w-heal',Hands:{now:null,later:'g-heal'},Feet:'f-sta','Main hand':{now:'m-spi',now2h:'2h-heal',later:'m-heal'},Neck:'n-heal'},HL({now:'a-focus',alt:['a-int']}));
+  const AGI=X({Back:'c-agi',Chest:'ch-stats',Wrist:{now:null,later:'w-agi'},Hands:{now:'g-agi2',later:'g-agi'},Feet:'f-agi',Neck:'n-agi'},HL('a-agi'));
+  const STR=X({Back:'c-agi',Chest:'ch-stats',Wrist:'w-str',Hands:'g-str',Feet:'f-agi','Main hand':'m-crus',Neck:'n-str'},HL('a-str'));
+  const TANK=HL({now:'a-ten',alt:['a-sta']});const ROG=X(AGI,{'Main hand':'m-strike','Off hand':'m-strike'});const LOCK=X(CAST,{Hands:{now:null,later:'g-shadow'}});
+  return{'warrior|arms':STR,'warrior|fury':X(STR,{'Off hand':'m-crus'}),'warrior|protection':X(AGI,{Wrist:{now:'w-str',later:'w-agi'},'Main hand':'m-crus','Off hand':'s-sta',Neck:'n-str'},TANK),
+    'paladin|holy':X(HEAL,{'Off hand':'s-spi'}),'paladin|protection':X(CAST,{Chest:'ch-sta',Wrist:'w-sta',Hands:{now:null,later:'g-heal'},'Off hand':'s-sta',Neck:'n-agi'},TANK),'paladin|retribution':X(STR,{Wrist:'w-sp','Main hand':'2h-blast'}),
+    'hunter|*':X(AGI,{'Main hand':{now:'2h-agi',now1h:'m-agi'}}),'rogue|assassination':ROG,'rogue|subtlety':ROG,'rogue|combat':X(AGI,{'Main hand':'m-crus','Off hand':'m-crus'}),
+    'priest|discipline':X(HEAL,{Feet:'f-spi','Off hand':'o-wis'}),'priest|holy':X(HEAL,{Feet:'f-spi','Off hand':'o-wis'}),'priest|shadow':X(CAST,{Hands:{now:null,later:'g-shadow'},Feet:'f-spi'}),
+    'shaman|elemental':X(CAST,{Hands:'g-nature','Off hand':'s-sta'}),'shaman|enhancement':STR,'shaman|restoration':X(HEAL,{'Off hand':'s-spi'}),
+    'mage|arcane':X(CAST,{Hands:'g-arcane'}),'mage|fire':X(CAST,{Hands:{now:null,later:'g-fire'}}),'mage|frost':X(CAST,{Hands:{now:null,later:'g-frost'}}),
+    'warlock|affliction':LOCK,'warlock|demonology':X(LOCK,{Chest:'ch-stats'}),'warlock|destruction':LOCK,
+    'druid|balance':X(CAST,{Hands:'g-arcane'}),'druid|feral':X(AGI,{Wrist:{now:'w-str',later:'w-agi'},'Main hand':'m-crus',Neck:'n-str'}),'druid|restoration':X(HEAL,{Chest:'ch-stats',Feet:'f-spi','Off hand':'o-wis'}),
+    'druid|feral tank':X({Back:{now:'c-def',alt:['c-dodge']},Chest:'ch-sta',Wrist:{now:'w-def',alt:['w-sta']},Hands:'g-str',Feet:'f-sta','Main hand':'m-crus',Neck:'n-str'},TANK)}})();
+const ENSRC=k=>/^(n-|a-)/.test(k)?'rankedboost.com':'timesaver.gg';
+const enObj=k=>k&&EN[k]?{k,n:EN[k][0],fx:EN[k][1]}:null;
+const enShort=n=>String(n||'').replace(/^Enchant [^-]+- /,'');
+const enLabel=(e,full)=>{if(!e)return'';const pre=/^Enchant 2H/.test(e.n||'')?'2H ':'';const sh=enShort(e.n),fx=String(e.fx||'').trim();if(!fx||fx.toLowerCase()===sh.toLowerCase())return pre+sh;if(!full&&fx.toLowerCase().includes(sh.toLowerCase()))return pre+fx;return pre+sh+' ('+fx+')'};
+function enTable(cls,spec){const c=String(cls||'').toLowerCase(),s=String(spec||'').toLowerCase().trim();if(!c)return null;
+  if(c==='druid'&&/tank|bear|guardian/.test(s))return ESPEC['druid|feral tank'];if(c==='druid'&&/cat/.test(s))return ESPEC['druid|feral'];
+  const k=Object.keys(ESPEC).find(k=>k.startsWith(c+'|')&&s&&(k.split('|')[1]===s||s.startsWith(k.split('|')[1])));return ESPEC[k]||ESPEC[c+'|*']||null}
+function enHands(it){const c=it&&it.name?catOf(it):null;const t=((c&&c.kind)||'')+' '+((it&&it.name)||'');return/two-hand|\b2h\b|staff|polearm/i.test(t)?2:/one-hand|main hand|dagger|fist|off hand/i.test(t)?1:0}
+function twoHanded(L,p){const g=p&&(p.gear||{})['Main hand'];let v=enHands(g&&g.item);if(v)return v===2;
+  const r=p?bisOf(p).rows.find(x=>x.slot==='Main hand'):null;const mh=r?r.e.item:L&&L.slots&&L.slots['Main hand']&&L.slots['Main hand'].item;v=enHands(mh);if(v)return v===2;
+  const oh=p?bisOf(p).rows.some(x=>x.slot==='Off hand'):!!(L&&L.slots&&L.slots['Off hand']&&L.slots['Off hand'].item);return!!mh&&!oh}
+function enchRecL(L,slot,p,guideOnly){const ov=!guideOnly&&L&&L.enchants&&L.enchants[slot];
+  if(ov&&ov.none)return{now:null,later:null,ok:[],own:true,none:true};if(ov&&ov.n)return{now:{n:ov.n,fx:ov.fx||''},later:null,ok:[{n:ov.n,fx:ov.fx||''}],own:true};
+  const t=L?enTable(L.cls,L.spec):p?enTable(p.cls,p.spec):null;let e=t&&t[slot];if(!e)return null;if(typeof e==='string')e={now:e};
+  const th=slot==='Main hand'||slot==='Off hand'?twoHanded(L,p):false;if(slot==='Off hand'&&th)return null;
+  let now=e.now;if(slot==='Main hand'){if(th&&e.now2h)now=e.now2h;if(!th&&e.now1h)now=e.now1h}
+  return{now:enObj(now),later:enObj(e.later),ok:[now,e.now2h,e.now1h,e.later,...(e.alt||[])].filter(Boolean).map(enObj),own:false,src:t===ESPEC['druid|feral tank']?'rankedboost.com':ENSRC(e.now||e.later||'')}}
+const enchRec=(p,slot)=>enchRecL(D.bislists[p.bisList]||null,slot,p);
+const ESTAT=[[/spellpower/,'sp'],[/\ball\b|\bstats?\b/,'all'],[/shadow/,'shadow'],[/fire/,'fire'],[/frost/,'frost'],[/arcane/,'arcane'],[/natur/,'nature'],[/holy/,'holy'],[/heal/,'heal'],[/spell/,'sp'],[/agil/,'agi'],[/strength/,'str'],[/stamina/,'sta'],[/intel/,'int'],[/spirit/,'spi'],[/armou?r/,'armor'],[/defen[cs]e|deflection/,'def'],[/dodge/,'dodge'],[/haste/,'haste'],[/speed/,'speed'],[/attack power/,'ap'],[/mana/,'mana'],[/health|\bhp\b/,'hp'],[/damage/,'wdmg']];
+function enchToks(t){t=String(t||'').toLowerCase();const out=[];['crusader','lifestealing','fiery','icy chill','unholy','insight','recovery','revelation','stealth','threat'].forEach(n=>{if(t.includes(n))out.push(n.replace(' ',''))});
+  t=t.replace(/(increases? )?(spell )?damage and healing( done by magical spells and effects)?( by up to)?/g,'spellpower ').replace(/healing and spell damage/g,'spellpower ').replace(/spell ?power/g,'spellpower');
+  t.split(/,|;|\band\b|\//).forEach(part=>{const m=part.match(/(\d+)/);if(!m)return;const w=part.replace(/[+\-\d%.:]/g,' ');const f=ESTAT.find(([re])=>re.test(w));if(f)out.push(f[1]+':'+(+m[1]))});return out}
+function enchMatch(cur,rec){const a=enchToks(cur),b=enchToks(rec.fx||rec.n);const named=b.filter(x=>!x.includes(':'));
+  const nz=x=>String(x||'').toLowerCase().replace(/^enchant [^-]+- ?/,'').replace(/[^a-z0-9]/g,'');const byName=()=>{const A=nz(cur),B=nz(rec.n);return A&&B&&A===B?'ok':'diff'};
+  if(named.length)return named.every(x=>a.includes(x))?'ok':byName();if(!a.length||!b.length)return byName();
+  if(b.every(x=>a.includes(x))||a.includes(b[0]))return'ok';const[st,n]=b[0].split(':');const sm=a.find(x=>x.startsWith(st+':'));if(sm)return+sm.split(':')[1]>=+n?'ok':'weak';return byName()}
+function enchState(p,slot){const rec=enchRec(p,slot);if(!rec||rec.none)return null;const g=(p.gear||{})[slot];const it=g&&g.item&&g.item.name?g.item:null;const cur=it?g.enchant:undefined;let st;
+  if(!it)st='noitem';else if(cur==null)st='unk';else if(cur==='')st=rec.now?'none':'na';
+  else{let m='diff';for(const r of rec.ok){const x=enchMatch(cur,r);if(x==='ok'){m='ok';break}if(x==='weak')m='weak'}st=m==='ok'?'ok':rec.now?m:'na'}
+  return{slot,rec,cur,it,st}}
+function enchOf(p){if(RMEMO&&p){RMEMO.ench=RMEMO.ench||new WeakMap();if(RMEMO.ench.has(p))return RMEMO.ench.get(p)}
+  const rows=ENCH_SLOTS.map(sl=>enchState(p,sl)).filter(Boolean);const c=k=>rows.filter(r=>r.st===k);
+  const r={rows,ok:c('ok').length,none:c('none'),weak:c('weak').concat(c('diff')),unk:c('unk').length,checked:rows.filter(x=>['ok','none','weak','diff','na'].includes(x.st)).length,want:rows.filter(x=>x.rec.now&&x.st!=='noitem').length};
+  if(RMEMO&&p)RMEMO.ench.set(p,r);return r}
+const ESLOT={'Main hand':'Weapon','Off hand':'Off hand','Ranged / relic':'Ranged'};
+const enLink=(e,txt)=>h('a',{href:whBase()+'search?q='+encodeURIComponent(e.n),target:'_blank',rel:'noopener',title:e.n+(e.fx&&e.fx!==e.n?' ('+e.fx+')':'')+' · search Wowhead'},txt||enLabel(e));
+function enRecLine(rec){if(!rec)return null;if(rec.none)return h('div',{class:'muted small'},'✦ No enchant');
+  const lat=rec.later&&(!rec.now||rec.later.n!==rec.now.n)?[(rec.now?' · later ':'later '),enLink(rec.later,enShort(rec.later.n)),' ('+(EN_LATER[rec.later.k]||'not out yet')+')']:null;
+  return h('div',{class:'muted small'},'✦ ',rec.now?enLink(rec.now):'None you can get yet',lat,rec.own?h('span',{class:'pill acc',style:{marginLeft:'6px',padding:'0 6px'}},'officer pick'):null)}
+function enCurLine(es){if(!es||es.st==='noitem'||es.st==='unk')return null;const st=es.st;
+  if(st==='none')return h('span',{class:'pill pen',title:es.rec.now?'Recommended: '+enLabel(es.rec.now):''},'✦ No enchant');
+  if(st==='ok')return h('span',{class:'small',style:{color:'var(--ok)'},title:'Matches the recommended enchant'},'✦ '+es.cur+' ✓');
+  if(st==='na')return es.cur?h('span',{class:'muted small'},'✦ '+es.cur):null;
+  return h('span',{class:'pill late',title:'Recommended: '+enLabel(es.rec.now)},'✦ '+es.cur+(st==='weak'?' · weaker':' · not BiS'))}
+function enSummary(p){const en=enchOf(p);if(!en.want)return'';if(!en.checked)return' Enchants not checked yet (the daily update reads them from the armory).';
+  return' Enchants: '+en.ok+' of '+en.want+' match'+(en.none.length?', '+en.none.length+' missing':'')+(en.weak.length?', '+en.weak.length+' not BiS':'')+(en.unk?', '+en.unk+' not checked':'')+'.'}
+function enchDialog(L,slot){const g=enchRecL(L,slot,null,true);const cur=(L.enchants||{})[slot];let nm=cur&&cur.n||'',fx=cur&&cur.fx||'';
+  const save=v=>{closeModal();return tx(L.name+': '+slot+' enchant '+(v===null?'back to the guide’s pick':v.none?'set to none':'set to '+enLabel(v)),()=>W('update','bislists/'+L.id,{enchants:{[slot]:v===null?{__delete__:true}:v}}))};
+  modal(h('div',{class:'row spread'},h('h2',{style:{margin:0}},L.name+' · '+slot+' enchant'),h('button',{class:'btn sm',onclick:closeModal},'Cancel')),
+    h('p',{class:'muted small'},g&&(g.now||g.later)?['Guide pick: ',g.now?h('b',{},enLabel(g.now)):'none you can get yet',g.later&&(!g.now||g.later.n!==g.now.n)?' · later '+enShort(g.later.n)+' ('+(EN_LATER[g.later.k]||'')+')':'',' · from '+g.src+'.']:'The guides don’t name an enchant for this slot.',
+      cur?[' Now set to ',h('b',{},cur.none?'no enchant':enLabel(cur)),'.']:''),
+    (ENCH_PICK[slot]||[]).length?h('div',{class:'row',style:{gap:'6px'}},ENCH_PICK[slot].map(k=>{const e=enObj(k);return h('button',{class:'btn sm',style:{whiteSpace:'normal',textAlign:'left',height:'auto'},title:e.n+' ('+e.fx+')',onclick:()=>save({n:e.n,fx:e.fx})},enLabel(e,true))})):null,
+    h('div',{class:'muted small',style:{marginTop:'10px'}},'Something else:'),
+    h('div',{class:'row',style:{gap:'6px'}},h('input',{type:'text',placeholder:'Name, e.g. Biznicks Accurascope',value:nm,oninput:e=>nm=e.target.value,style:{flex:'2 1 160px'},'aria-label':'Enchant name'}),h('input',{type:'text',placeholder:'Effect, e.g. +3% hit',value:fx,oninput:e=>fx=e.target.value,style:{flex:'1 1 110px'},'aria-label':'Enchant effect'}),
+      h('button',{class:'btn sm pri',onclick:()=>{if(!nm.trim())return toast('Type the enchant’s name',true);save({n:nm.trim().slice(0,60),fx:fx.trim().slice(0,40)})}},'Save')),
+    h('div',{class:'row',style:{gap:'6px',marginTop:'10px'}},h('button',{class:'btn sm',onclick:()=>save({none:true})},'No enchant for this slot'),cur?h('button',{class:'btn sm',onclick:()=>save(null)},'Use the guide’s pick'):null))}
+function enchPanel(p){const en=enchOf(p);const rows=en.rows.filter(r=>r.rec.now||r.rec.later);if(!rows.length)return null;const order={none:0,weak:1,diff:1,unk:2,noitem:3,na:4,ok:5};
+  const stEl=r=>r.st==='ok'?h('span',{class:'pill ok'},'✓ Done'):r.st==='none'?h('span',{class:'pill pen'},'No enchant'):r.st==='weak'||r.st==='diff'?h('span',{class:'pill late',title:'You have: '+r.cur},r.st==='weak'?'Weaker one on':'Different one on'):r.st==='na'?h('span',{class:'muted small'},r.cur?'Has '+r.cur:'—'):r.st==='unk'?h('span',{class:'muted small'},'Not checked'):h('span',{class:'muted small'},'No item');
+  return h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Enchants'),en.checked?h('span',{class:'muted small'},en.ok+' of '+en.want+' done'):null),
+    h('p',{class:'muted small',style:{marginTop:'4px'}},'What your BiS list recommends for each slot. Your current enchants come from the armory once a day.'),
+    rows.slice().sort((a,b)=>order[a.st]-order[b.st]||ENCH_SLOTS.indexOf(a.slot)-ENCH_SLOTS.indexOf(b.slot)).map(r=>h('div',{class:'row spread',style:{padding:'6px 0',borderBottom:'1px solid var(--line)',gap:'4px 10px',flexWrap:'wrap'}},h('div',{style:{minWidth:0,flex:'1 1 200px'}},h('b',{class:'small'},r.slot),enRecLine(r.rec)),stEl(r))))}
+function enchText(C){const L=['**Enchants for '+C.raid+', '+fmt(C.date,true)+'**','From each raider’s BiS list. Check the page for the exact enchant.',''];let any=false;
+  C.people.filter(x=>x.p).forEach(x=>{const en=enchOf(x.p);const bad=en.none.concat(en.weak);if(!bad.length)return;any=true;L.push('• '+x.p.name+': '+bad.map(r=>(ESLOT[r.slot]||r.slot)+' ('+enLabel(r.rec.now)+(r.st==='none'?'':', has '+r.cur)+')').join(', '))});
+  if(!any)L.push('Everyone checked has their enchants. 🎉');return L.join('\n')}
 function bisFor(it){if(!it)return[];const k=ikey(it);const out=[];players().forEach(p=>{if(p.active===false)return;bisOf(p).rows.forEach(r=>{if(!r.have&&same(r.e.item,it))out.push({p,slot:r.slot})})});return out}
-const keysDone=p=>cfg().keys.filter(k=>(p.keys||{})[k.id]).length;
+const keysDone=p=>cfg().keys.filter(k=>(p.keys||{})[k.id]||autoKey(p,k.id)).length;
 const bossList=r=>bosses(r).filter(b=>b!==TRASH);
 const killsOf=n=>{const k=n.kills||{};const bs=bossList(n.raid);return{n:bs.filter(b=>k[b]&&k[b].killed).length,of:bs.length,wipes:Object.values(k).reduce((a,x)=>a+(+x.wipes||0),0)}};
 async function savePlayer(p,patch){const doc=clean(p);delete doc.id;Object.assign(doc,patch);await W('set','players/'+p.id,doc)}
@@ -389,7 +486,8 @@ V.oguide=()=>{if(!canWrite)return viewOnly();const amt=cfg().penaltyAmount;const
         ['Anything else: ',b('Change log'),' › ',b('Undo'),'.'])),
       S('6. After and between raids',ul(['Raid night: ',b('Copy recap for Discord'),' or ',b('Discord image'),'. Used an addon? ',b('Addon sync'),' › paste its export › ',b('Import'),'.'],
         [b('Members'),': approve new sign-ins as Raider or Viewer. ',b('Wishlist'),': approve raider requests.'],
-        [b('Roster'),': role, spec, rank and alts. Untick Active instead of deleting. ',b('Player page'),': officer-only notes.'])),
+        [b('Roster'),': role, spec, rank and alts. Untick Active instead of deleting. ',b('Player page'),': officer-only notes.'],
+        [b('Gear check'),': everyone’s BiS and missing enchants on any day, with ',b('Copy for Discord'),'. Enchant picks per spec are on each BiS list.'])),
       S('7. Good to know',ul('The change log shows edits as “An officer”, never by name.','Gear and loot tables update daily around 4:36 PM ET; Raidify sign-ups every 2 hours, noon to 10 PM.')))]};
 // ---- Player page
 V.player=pid=>{
@@ -411,20 +509,20 @@ V.player=pid=>{
             h('tbody',{},SLOTS.map(slot=>{const r=b.rows.find(x=>x.slot===slot);const w=((p.gear||{})[slot]||{}).item;if(!r&&!w&&!canWrite)return null;
               const over=()=>pickSlotItem({title:p.name+' · '+slot,cur:r?r.e:null,onSave:v=>tx(p.name+': '+slot+' BiS set to '+v.item.name,()=>savePlayer(p,{bis:Object.assign(clean(p.bis||{}),{[slot]:v})})),
                 onRemove:r&&r.own?()=>{const bis=clean(p.bis||{});delete bis[slot];return tx(p.name+': '+slot+' back to the list item',()=>savePlayer(p,{bis}))}:null,removeLabel:b.list?'Use the list’s item':'Clear slot'});
-              const shown=r?r.shown:w;const wcell=h('div',{style:{display:'flex',flexDirection:'column',alignItems:'flex-start',gap:'3px'}},stPill(r),shown&&!(r&&r.have)?itemEl(shown):null,!shown&&!r&&canWrite?h('span',{class:'muted small'},'Not set'):null);
+              const shown=r?r.shown:w;const es=enchState(p,slot);const wcell=h('div',{style:{display:'flex',flexDirection:'column',alignItems:'flex-start',gap:'3px'}},stPill(r),shown&&!(r&&r.have)?itemEl(shown):null,!shown&&!r&&canWrite?h('span',{class:'muted small'},'Not set'):null,enCurLine(es));
               return h('tr',{},h('td',{class:'muted small'},slot),
                 h('td',{},canWrite?h('button',{class:'btn sm',style:{border:0,background:'none',padding:0,textAlign:'left',whiteSpace:'normal',minHeight:0},title:(()=>{const g=(p.gear||{})[slot];return g&&g.at?(g.src==='armory'?'From the armory':g.lootId?'From loot handed out':'Marked by an officer')+', '+new Date(g.at).toLocaleDateString()+' · click to change':'Set what '+p.name+' is wearing'})(),onclick:()=>pickGear(p,slot)},wcell):wcell),
-                h('td',{},r?[itemEl(r.e.item),r.own&&b.list?h('span',{class:'pill acc',style:{marginLeft:'6px'},title:'Different from the '+b.list.name+' list'},'own pick'):null]:h('span',{class:'muted'},'—')),
+                h('td',{},r?[itemEl(r.e.item),r.own&&b.list?h('span',{class:'pill acc',style:{marginLeft:'6px'},title:'Different from the '+b.list.name+' list'},'own pick'):null]:h('span',{class:'muted'},'—'),es?enRecLine(es.rec):null),
                 h('td',{class:'small muted'},r?[[r.e.raid,r.e.boss].filter(Boolean).join(' · '),srcNote(r.e)]:''),
                 canWrite?h('td',{},h('button',{class:'btn sm',onclick:over,title:'Change the BiS item for '+p.name+' only'},r?'Edit BiS':'Set BiS')):null)})))),
-          !b.set?h('p',{class:'muted small'},canWrite?'Pick a BiS list above (make lists on the BiS lists tab), or set slots one by one.':'No BiS list yet.'):h('p',{class:'muted small'},'BiS in '+b.have+' of '+b.set+' slots'+(b.pre?' · pre-raid pick in '+b.pre:'')+(b.unk?' · '+b.unk+' not checked':'')+'.'+(canWrite?' Click a Wearing cell to correct a slot by hand. Loot handed out as Main spec or Tier fills in on its own.':'')),armNote(p)),
+          !b.set?h('p',{class:'muted small'},canWrite?'Pick a BiS list above (make lists on the BiS lists tab), or set slots one by one.':'No BiS list yet.'):h('p',{class:'muted small'},'BiS in '+b.have+' of '+b.set+' slots'+(b.pre?' · pre-raid pick in '+b.pre:'')+(b.unk?' · '+b.unk+' not checked':'')+'.'+enSummary(p)+(canWrite?' Click a Wearing cell to correct a slot or its enchant by hand. Loot handed out as Main spec or Tier fills in on its own.':'')),armNote(p)),
         gearChartPanel(p),progressPanel(p,b),
         h('div',{class:'panel'},h('h2',{},'Items received ('+s.l.length+(seasonStart()?', '+s.total+' this phase':'')+')'),s.l.length?h('table',{},h('tbody',{},s.l.map(l=>h('tr',{},h('td',{},itemEl(l.item)),h('td',{class:'small'},l.type||'—'),h('td',{class:'muted small'},l.boss||''),h('td',{class:'muted small'},fmt(l.date)),h('td',{},l.penaltyGiven?h('span',{class:'pill pen'},'−'+l.penaltyGiven):''))))):h('p',{class:'muted'},'Nothing yet.'))),
       h('div',{},
         onotesPanel(p),missingPanel(p,b),
-        h('div',{class:'panel'},h('h2',{},'Keys and attunements'),c.keys.length?c.keys.map(k=>{const has=!!(p.keys||{})[k.id];return h('div',{class:'row',style:{padding:'6px 0',borderBottom:'1px solid var(--line)',flexWrap:'nowrap'}},
+        h('div',{class:'panel'},h('h2',{},'Keys and attunements'),c.keys.length?c.keys.map(k=>{const au=autoKey(p,k.id);const has=!!(p.keys||{})[k.id]||(!canWrite&&!!au);return h('div',{class:'row',style:{padding:'6px 0',borderBottom:'1px solid var(--line)',flexWrap:'nowrap'}},
             canWrite?h('input',{type:'checkbox',checked:has,'aria-label':k.name,onchange:e=>savePlayer(p,{keys:Object.assign({},p.keys||{},{[k.id]:e.target.checked})})}):h('span',{class:'pill '+(has?'ok':'pen')},has?'Done':'Not yet'),
-            h('div',{},h('div',{style:{fontWeight:600}},k.name,!has&&selfKeys(p)[k.id]?h('span',{class:'pill late',style:{marginLeft:'6px'},title:'The raider ticked this on their raider page. Tick the box to confirm it.'},'Raider says done'):null),k.note?h('div',{class:'muted small'},k.note):null))}):h('p',{class:'muted'},'No keys set up.')),
+            h('div',{},h('div',{style:{fontWeight:600}},k.name,au&&!(p.keys||{})[k.id]?h('span',{class:'pill ok',style:{marginLeft:'6px'},title:'Worked out from their gear or the raid log'},'✓ '+au):null,!has&&!au&&selfKeys(p)[k.id]?h('span',{class:'pill late',style:{marginLeft:'6px'},title:'The raider ticked this on their raider page. Tick the box to confirm it.'},'Raider says done'):null),k.note?h('div',{class:'muted small'},k.note):null))}):h('p',{class:'muted'},'No keys set up.')),
         h('div',{class:'panel'},h('h2',{},'Wishlist'),ws.length?h('table',{},h('tbody',{},ws.map(w=>h('tr',{},h('td',{},itemEl(w.item)),h('td',{class:'muted small'},w.priority),h('td',{},received(w)?h('span',{class:'pill ok'},'Got it'):h('span',{class:'muted small'},'Not yet')))))):h('p',{class:'muted'},'Nothing on their wishlist.')),
         h('div',{class:'panel'},h('h2',{},'Roll penalty history'),pl.length?h('table',{},h('tbody',{},pl.map(g=>h('tr',{},h('td',{},h('span',{class:'pill '+(g.change>0?'pen':'ok')},g.change>0?'−'+g.change+' added':'used / cleared')),h('td',{class:'small'},g.reason),h('td',{class:'muted small'},fmt(g.date)))))):h('p',{class:'muted'},'No penalties yet.'))))]};
 
@@ -513,7 +611,7 @@ function pickSlotItem({title,cur,onSave,onRemove,removeLabel}){const d={item:cur
 
 // ---- Raidify (pulled by the daily update)
 const rfOf=p=>D.raidify&&D.raidify.players&&D.raidify.players[p.id]||null;
-const rfLine=p=>{const r=rfOf(p);if(!r)return null;if(!r.nightsCounted)return h('span',{class:'small'},' · Raidify: signed up for '+(r.nightsSignedUp||0)+' raid'+(r.nightsSignedUp===1?'':'s')+', no attendance recorded yet');return h('span',{class:'small',title:'From Raidify: '+(r.nightsAttended??'?')+' of '+(r.nightsCounted??'?')+' nights'+(r.nightsBenched?', benched '+r.nightsBenched:'')+(r.nightsNoShow?', no-show '+r.nightsNoShow:'')},' · Raidify attendance '+(r.attendancePercent==null?'—':r.attendancePercent+'%')+(r.sitsSinceLastPlayed?' · sat '+r.sitsSinceLastPlayed+' since last played':''))};
+const rfLine=p=>{const r=rfOf(p);if(!r)return null;if(!r.nightsCounted)return r.nightsSignedUp?h('span',{class:'small',title:'Raidify only counts attendance for raids closed out in Raidify. Attendance on this page comes from the raid nights here.'},' · Raidify: signed up for '+r.nightsSignedUp+' raid'+(r.nightsSignedUp===1?'':'s')):null;return h('span',{class:'small',title:'From Raidify: '+(r.nightsAttended??'?')+' of '+(r.nightsCounted??'?')+' nights'+(r.nightsBenched?', benched '+r.nightsBenched:'')+(r.nightsNoShow?', no-show '+r.nightsNoShow:'')},' · Raidify attendance '+(r.attendancePercent==null?'—':r.attendancePercent+'%')+(r.sitsSinceLastPlayed?' · sat '+r.sitsSinceLastPlayed+' since last played':''))};
 function raidifyBox(){const r=D.raidify;const when=r&&r.lastRun?new Date(r.lastRun).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):null;
   return h('div',{class:'panel'},h('h2',{},'Raidify'),h('p',{class:'muted small'},'The daily update reads attendance and wishlists from your Raidify guild. Raidify wishlists show up in the Wishlists tab tagged “Raidify” and update every day; officer-added wishlist items are never touched. Raid history here is never changed by it.'),
     !r?h('p',{},'Not connected yet.'):[h('p',{},r.ok?h('span',{class:'pill ok'},'Connected'):h('span',{class:'pill pen'},'Not reaching Raidify'),' ',r.guildName?h('b',{},r.guildName):null,when?h('span',{class:'muted small'},' · last checked '+when):null),
@@ -527,14 +625,20 @@ function armNote(p){const a=p.armory||{};const edit=canWrite?h('button',{class:'
     :a.checked?['Gear comes from the armory every day (around 4:36 PM Eastern). Last pulled '+fmt(a.checked)+(a.lastPlayed?'; the armory shows gear as of their last logout, '+fmt(a.lastPlayed):'')+'. ',armLinks(p),edit]
     :['Not pulled from the armory yet. ',armLinks(p),edit])}
 const stPill=r=>!r?null:r.have?h('span',{class:'pill ok'},r.worn||!r.got?'BiS':'Got it '+fmt(r.got.date)):r.pre?h('span',{class:'pill late'},'Pre-raid'):r.known?h('span',{class:'pill pen'},'Not BiS'):h('span',{class:'pill',title:'Nobody has said what they wear here yet'},'Not checked');
-function pickGear(p,slot){const r=bisOf(p).rows.find(x=>x.slot===slot);const kind=slotKind(slot);const cur=((p.gear||{})[slot]||{}).item||null;
-  const save=it=>{const g=clean(p.gear||{});const hv=clean(p.bisHave||{});delete hv[slot];if(it)g[slot]={item:{id:it.id||null,name:it.name,quality:it.quality??null},at:Date.now()};else delete g[slot];closeModal();
+function pickGear(p,slot){const r=bisOf(p).rows.find(x=>x.slot===slot);const kind=slotKind(slot);const g0=(p.gear||{})[slot]||{};const cur=g0.item||null;const es=enchState(p,slot);
+  const save=it=>{const g=clean(p.gear||{});const hv=clean(p.bisHave||{});delete hv[slot];if(it){g[slot]={item:{id:it.id||null,name:it.name,quality:it.quality??null},at:Date.now()};if(cur&&same(cur,it)&&typeof g0.enchant==='string')g[slot].enchant=g0.enchant}else delete g[slot];closeModal();
     return tx(p.name+': '+slot+' → '+(it?'wearing '+it.name:'not known'),()=>savePlayer(p,{gear:g,bisHave:hv}))};
   const seen=new Set();const opts=[];const add=(lab,it,cls)=>{if(!it||!it.name||seen.has(mk(it)))return;seen.add(mk(it));opts.push([lab,it,cls])};
   if(r)add('BiS',r.e.item,'ok');if(r&&r.e.pre)add('Pre-raid pick',{id:null,name:r.e.pre,quality:null},'late');
   loots().filter(l=>l.playerId===p.id&&(catOf(l.item)||{}).slot===kind).slice(0,5).forEach(l=>add('Won '+fmt(l.date),l.item,'acc'));
   modal(h('div',{class:'row spread'},h('h2',{style:{margin:0}},p.name+' · '+slot),h('button',{class:'btn sm',onclick:closeModal},'Cancel')),
     h('p',{class:'muted small'},'What are they wearing in this slot right now?',cur?[' Now: ',h('b',{},cur.name),'.']:''),
+    cur&&ENCH_SLOTS.includes(slot)?(()=>{let v=typeof g0.enchant==='string'?g0.enchant:'';const saveEn=x=>{const g=clean(p.gear||{});if(!g[slot])return;g[slot]=Object.assign({},g[slot]);if(x===null)delete g[slot].enchant;else g[slot].enchant=x;closeModal();return tx(p.name+': '+slot+' enchant → '+(x===null?'not known':x===''?'none':x),()=>savePlayer(p,{gear:g}))};
+      return h('div',{style:{margin:'4px 0 12px',padding:'8px 10px',border:'1px solid var(--line)',borderRadius:'8px'}},h('div',{class:'small',style:{fontWeight:600}},'Enchant on it'),
+        h('div',{class:'muted small'},g0.enchant==null?'Not checked yet.':g0.enchant===''?'No enchant.':'Now: '+g0.enchant+'.',es&&es.rec.now?[' Recommended: ',h('b',{},enLabel(es.rec.now)),'.']:''),
+        h('div',{class:'row',style:{gap:'6px',marginTop:'6px'}},es&&es.rec.now?h('button',{class:'btn sm',onclick:()=>saveEn(es.rec.now.fx||es.rec.now.n)},'Has the recommended one'):null,
+          h('input',{type:'text',placeholder:'e.g. Crusader or +7 Agility',value:v,maxlength:60,oninput:e=>v=e.target.value,style:{flex:'1 1 150px',minWidth:0},'aria-label':'Enchant on '+cur.name}),
+          h('button',{class:'btn sm',onclick:()=>{if(!v.trim())return toast('Type the enchant, or press No enchant',true);saveEn(v.trim().slice(0,60))}},'Save'),h('button',{class:'btn sm',onclick:()=>saveEn('')},'No enchant'),g0.enchant!=null?h('button',{class:'btn sm',onclick:()=>saveEn(null)},'Not known'):null))})():null,
     h('div',{class:'stack'},opts.map(([lab,it,cls])=>h('button',{class:'btn',style:{justifyContent:'flex-start',textAlign:'left',whiteSpace:'normal',display:'flex',alignItems:'center',gap:'8px'},onclick:()=>save(it)},h('span',{class:'pill '+cls},lab),h('span',{},it.name),cur&&same(cur,it)?h('span',{class:'muted small'},'(current)'):null)),
       h('div',{class:'muted small',style:{marginTop:'6px'}},'Something else:'),itemPicker(it=>save(it)),
       cur?h('button',{class:'btn danger',style:{marginTop:'6px'},onclick:()=>save(null)},'Clear: not known'):null))}
@@ -575,14 +679,16 @@ function nightGearPanel(n){const g=n.gear;const att=n.attendance||{};const anyAt
 
 V.bis=()=>{const ls=lists();if(bisSel&&!D.bislists[bisSel])bisSel='';if(!bisSel&&ls.length)bisSel=ls[0].id;const L=D.bislists[bisSel];const draft={cls:'Druid',spec:''};
   const users=L?players().filter(p=>p.bisList===L.id):[];
-  return[h('h1',{},'BiS lists'),h('p',{class:'lead'},'One best-in-slot list per class and spec, and how close each raider is to theirs. Assign lists below or on a player’s page; officers can still swap single slots for one player.'),
+  return[h('h1',{},'BiS lists'),h('p',{class:'lead'},'One best-in-slot list per class and spec, and how close each raider is to theirs. Assign lists below or on a player’s page; officers can still swap single slots for one player. For changes since the last raid, see ',h('a',{href:'#gear'},'Gear check'),'.'),
     teamGrid(),
     h('div',{class:'grid gm'},
       L?h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{style:{margin:0,color:CLASS_COLORS[L.cls]||'inherit'}},L.name),canWrite?h('button',{class:'btn sm danger',onclick:async()=>{if(await ask('Delete the '+L.name+' list?',users.length?users.length+' player(s) use it and will have no list.':'Nobody uses it yet.','Delete'))await tx('Deleted BiS list '+L.name,async()=>{for(const p of users)await savePlayer(p,{bisList:null});await W('delete','bislists/'+L.id)})}},'Delete list'):null),
         h('p',{class:'muted small'},users.length?['Used by ',users.map((p,i)=>[i?', ':'',pname(p)])]:'Not assigned to anyone yet.'),
         L.source?h('p',{class:'muted small'},L.sourceNote||'',' Source: ',h('a',{href:'https://'+L.source,target:'_blank',rel:'noopener'},L.source.split('/').slice(0,1)[0]),L.updated?' · '+fmt(L.updated):''):null,
-        h('div',{class:'scroll'},h('table',{class:'stack'},h('thead',{},h('tr',{},['Slot','Item','Comes from',canWrite?'':null].filter(x=>x!==null).map(t=>h('th',{},t)))),
-          h('tbody',{},SLOTS.map(slot=>{const e=(L.slots||{})[slot];if(!e&&!canWrite)return null;return h('tr',{},h('td',{class:'muted small'},slot),h('td',{},e?itemEl(e.item):h('span',{class:'muted'},'—')),h('td',{class:'small muted'},e?[[e.raid,e.boss].filter(Boolean).join(' · '),srcNote(e)]:''),
+        h('p',{class:'muted small'},'✦ Enchants: the best pick for this spec from ',h('a',{href:'https://timesaver.gg/tools/wow-forever/bis/enchants',target:'_blank',rel:'noopener'},'timesaver.gg'),' (back, chest, wrist, hands, feet, weapons) and ',h('a',{href:'https://rankedboost.com/world-of-warcraft/forever/enchants/',target:'_blank',rel:'noopener'},'rankedboost.com'),' (necklace, head and legs'+(enTable(L.cls,L.spec)===ESPEC['druid|feral tank']?', and this tank list':'')+'), checked Dec 2026. Where the best one comes from a raid that isn’t open yet, it shows the best you can get now and the raid one as “later”.'+(canWrite?' Change any slot for this list with its button.':'')),
+        h('div',{class:'scroll'},h('table',{class:'stack'},h('thead',{},h('tr',{},['Slot','Item','Enchant','Comes from',canWrite?'':null].filter(x=>x!==null).map(t=>h('th',{},t)))),
+          h('tbody',{},SLOTS.map(slot=>{const e=(L.slots||{})[slot];if(!e&&!canWrite)return null;const er=ENCH_SLOTS.includes(slot)?enchRecL(L,slot,null):null;return h('tr',{},h('td',{class:'muted small'},slot),h('td',{},e?itemEl(e.item):h('span',{class:'muted'},'—')),
+            h('td',{},ENCH_SLOTS.includes(slot)?[er?enRecLine(er):h('span',{class:'muted small'},'—'),canWrite?h('button',{class:'btn sm',style:{marginTop:'3px'},'aria-label':'Change the '+slot+' enchant for '+L.name,onclick:()=>enchDialog(L,slot)},er?'Change':'Set'):null]:h('span',{class:'muted small',title:'This slot can’t be enchanted'},'—')),h('td',{class:'small muted'},e?[[e.raid,e.boss].filter(Boolean).join(' · '),srcNote(e)]:''),
             canWrite?h('td',{},h('button',{class:'btn sm',onclick:()=>pickSlotItem({title:L.name+' · '+slot,cur:e,onSave:v=>tx(L.name+': '+slot+' set to '+v.item.name,()=>W('update','bislists/'+L.id,{slots:Object.assign(clean(L.slots||{}),{[slot]:v})})),onRemove:e?()=>{const sl=clean(L.slots||{});delete sl[slot];const doc=clean(L);delete doc.id;doc.slots=sl;return tx(L.name+': cleared '+slot,()=>W('set','bislists/'+L.id,doc))}:null,removeLabel:'Clear slot'})},e?'Edit':'Set')):null)})))))
        :h('div',{class:'panel empty'},canWrite?'No BiS lists yet. Make one on the right.':'No BiS lists yet.'),
       h('div',{},h('div',{class:'panel'},h('h2',{},'All lists'),ls.length?ls.map(x=>h('div',{class:'row spread',style:{padding:'7px 0',borderBottom:'1px solid var(--line)'}},h('a',{href:'#bis',style:{fontWeight:x.id===bisSel?700:500,color:CLASS_COLORS[x.cls]||'inherit',textDecoration:'none'},onclick:e=>{e.preventDefault();bisSel=x.id;render()}},x.name),h('span',{class:'muted small'},Object.keys(x.slots||{}).length+'/'+SLOTS.length+' slots · '+players().filter(p=>p.bisList===x.id).length+' players'))):h('p',{class:'muted'},'None yet.')),
@@ -590,6 +696,43 @@ V.bis=()=>{const ls=lists();if(bisSel&&!D.bislists[bisSel])bisSel='';if(!bisSel&
           h('button',{class:'btn pri',onclick:async()=>{if(!draft.spec.trim())return toast('Type the spec',true);const id=uid('b');const name=draft.spec.trim()+' '+draft.cls;await tx('Made BiS list '+name,()=>W('set','bislists/'+id,{name,cls:draft.cls,spec:draft.spec.trim(),slots:{}}));bisSel=id;
             if(L&&await ask('Copy slots?','Start '+name+' with the items from '+L.name+'?','Copy')){await W('update','bislists/'+id,{slots:clean(L.slots||{})})}}},'Create list')):null))]};
 
+// ---- gear check: everyone's current gear vs BiS, and what changed since an earlier snapshot
+let gearBase='';
+function gearBases(){const out=[];Object.values(D.nights).filter(n=>n.gear&&n.gear.players).forEach(n=>out.push({id:'n:'+n.id,t:n.gear.at||wd(n.date).getTime(),label:n.raid+' raid · '+fmt(n.date),get:pid=>(n.gear.players[pid]||{}).slots||null}));
+  Object.values(D.gearhist||{}).forEach(g=>{if(!g||!g.players||!g.at)return;out.push({id:'g:'+g.id,t:g.at,label:(g.by==='officer'?'Saved snapshot':'Armory read')+' · '+new Date(g.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),get:pid=>(g.players[pid]||{}).slots||null})});
+  return out.sort((a,b)=>b.t-a.t)}
+const curSlots=p=>Object.fromEntries(Object.entries(p.gear||{}).filter(([k,v])=>v&&v.item&&v.item.name).map(([k,v])=>[k,{item:{id:v.item.id||null,name:v.item.name}}]));
+function gearRows(B){return active().map(p=>{const b=bisOf(p);const then=B?B.get(p.id):null;const tb=then?bisOf(Object.assign({},p,{gear:slotsToGear(then)})):null;
+  const ch=then?SLOTS.filter(sl=>{const x=then[sl]&&then[sl].item&&then[sl].item.name,y=(p.gear||{})[sl]&&p.gear[sl].item&&p.gear[sl].item.name;return x&&y&&normName(x)!==normName(y)}).map(sl=>({slot:sl,from:then[sl].item.name,to:p.gear[sl].item})):[];
+  const newBis=tb?b.rows.filter(r=>r.have&&!(tb.rows.find(x=>x.slot===r.slot)||{}).have).length:0;const en=enchOf(p);const a=p.armory||{};
+  return{p,b,now:b.pct,then:tb?tb.pct:null,ch,newBis,miss:b.rows.filter(r=>!r.have),en,arm:a}})}
+async function saveGearSnap(){const players={};active().forEach(p=>{const sl=curSlots(p);if(Object.keys(sl).length)players[p.id]={slots:sl}});if(!Object.keys(players).length)return toast('Nobody has gear recorded yet',true);
+  const d=new Date();const id='gs-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
+  await tx('Saved a gear snapshot',()=>W('set','gearhist/'+id,{at:Date.now(),by:'officer',players}));toast('Snapshot saved. Pick it under “Compare with” later.')}
+function gearText(rows,B){const L=['**Gear check: '+cfg().guild+', '+new Date().toLocaleDateString([],{month:'short',day:'numeric'})+'**'+(B?' (since '+B.label+')':'')];
+  const avg=a=>{const v=a.filter(x=>x!=null);return v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length):null};const an=avg(rows.map(r=>r.now)),both=rows.filter(r=>r.then!=null&&r.now!=null),dl=both.length?avg(both.map(r=>r.now))-avg(both.map(r=>r.then)):null;
+  L.push('Team BiS: '+(an==null?'—':an+'%')+(dl!=null&&B?' ('+(dl>=0?'+':'')+dl+' since then)':''),'');
+  rows.filter(r=>r.now!=null).sort((a,b)=>b.now-a.now).forEach(r=>L.push('• '+r.p.name+': '+r.now+'% BiS'+(r.then!=null&&r.now!==r.then?' ('+(r.now-r.then>0?'+':'')+(r.now-r.then)+')':'')+(r.ch.length?' · '+r.ch.length+' new item'+(r.ch.length===1?'':'s'):'')+(r.en.none.length?' · '+r.en.none.length+' missing enchant'+(r.en.none.length===1?'':'s'):'')));
+  return L.join('\n')}
+V.gear=()=>{const bases=gearBases();if(gearBase&&!bases.some(b=>b.id===gearBase))gearBase='';const def=bases.find(b=>b.id.startsWith('n:'))||bases[bases.length-1]||null;const B=gearBase?bases.find(b=>b.id===gearBase):def;
+  const rows=gearRows(B);const R=D.refresh||{};const reads=active().map(p=>p.armory&&p.armory.checked).filter(Boolean).sort();const last=reads[reads.length-1]||null;
+  const notFound=active().filter(p=>p.armory&&p.armory.notFound);const ask=()=>tx('Asked for a gear check',()=>W('set','meta/refresh',Object.assign(clean(R),{gearRequested:true,gearRequestedAt:Date.now()}))).then(()=>toast('Gear check requested'));
+  const avg=a=>{const v=a.filter(x=>x!=null);return v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length):null};const an=avg(rows.map(r=>r.now)),both=rows.filter(r=>r.then!=null&&r.now!=null),dl=both.length?avg(both.map(r=>r.now))-avg(both.map(r=>r.then)):null;
+  const delta=(a,b)=>a==null||b==null?h('span',{class:'muted'},'—'):a===b?h('span',{class:'muted'},'±0'):h('b',{style:{color:a>b?'var(--ok)':'var(--pen)'}},(a>b?'+':'')+(a-b));
+  return[h('h1',{},'Gear check'),h('p',{class:'lead'},'Everyone’s gear right now against their BiS list, and what changed since an earlier snapshot. Works on any day, raid or not.'),
+    h('div',{class:'panel'},h('div',{class:'row spread',style:{gap:'8px'}},h('div',{class:'small'},'Gear last read from the armory: ',h('b',{},last?fmt(last):'not yet'),h('span',{class:'muted'},' · read every day around 4:36 PM Eastern'),notFound.length?h('span',{class:'pill late',style:{marginLeft:'6px'},title:notFound.map(p=>p.name).join(', ')},notFound.length+' not found on the armory'):null),
+      canWrite?h('div',{class:'row',style:{gap:'6px'}},R.gearRequested?h('span',{class:'pill acc',title:'Asked '+new Date(R.gearRequestedAt||Date.now()).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})},'Gear check requested · runs with the next update'):h('button',{class:'btn sm',onclick:ask,title:'Reads everyone’s gear from the armory again with the next update'},'Check everyone’s gear now'),
+        h('button',{class:'btn sm',onclick:saveGearSnap,title:'Keeps today’s gear as a snapshot you can compare with later'},'Save a snapshot'),h('button',{class:'btn sm',onclick:()=>copyTxt(gearText(rows,B),'Gear check copied for Discord')},'Copy for Discord')):null),
+      h('div',{class:'row',style:{marginTop:'10px',gap:'8px'}},h('span',{class:'small'},'Compare with'),bases.length?sel(bases.map(b=>[b.id,b.label+(b===def?' (default)':'')]),B?B.id:'',v=>{gearBase=v;render()},{'aria-label':'Compare with'}):h('span',{class:'muted small'},'No snapshots yet. Raid nights save one; so does “Save a snapshot”.')),
+      h('div',{class:'kpis',style:{marginTop:'12px'}},kpi(an==null?'—':an+'%','Team BiS now'),kpi(dl==null||!B?'—':(dl>=0?'+':'')+dl+' pts','BiS change since '+(B?B.label:'then')),kpi(rows.filter(r=>r.ch.length).length,'Raiders with new gear since'),kpi(rows.reduce((s,r)=>s+r.en.none.length,0),'Missing enchants'))),
+    h('div',{class:'panel'},h('div',{class:'scroll'},h('table',{},h('thead',{},h('tr',{},['Raider','BiS now','Then','Change','New since','Still to get','Enchants','Armory'].map((t,i)=>h('th',{class:i>0&&i<4?'n':null},t)))),
+      h('tbody',{},rows.sort((a,b)=>(b.now??-1)-(a.now??-1)||a.p.name.localeCompare(b.p.name)).map(r=>h('tr',{},h('td',{},pname(r.p),h('div',{class:'muted small'},r.b.list?r.b.list.name:'No BiS list')),
+        h('td',{class:'n'},bar(r.now)),h('td',{class:'n'},r.then==null?h('span',{class:'muted'},'—'):r.then+'%'),h('td',{class:'n'},delta(r.now,r.then)),
+        h('td',{class:'small',title:r.ch.map(c=>c.slot+': '+c.from+' → '+c.to.name).join('\n')||null},r.ch.length?[h('b',{},String(r.ch.length)),' item'+(r.ch.length===1?'':'s'),r.newBis?h('span',{class:'pill ok',style:{marginLeft:'4px'}},r.newBis+' BiS'):null]:h('span',{class:'muted'},'—')),
+        h('td',{class:'small',title:r.miss.slice(0,8).map(x=>x.slot+': '+x.e.item.name+(x.e.boss?' ('+[x.e.raid,x.e.boss].filter(Boolean).join(' · ')+')':'')).join('\n')||null},r.b.set?r.miss.length+' slot'+(r.miss.length===1?'':'s'):h('span',{class:'muted'},'—')),
+        h('td',{class:'small',title:r.en.none.concat(r.en.weak).map(x=>x.slot+': '+(x.st==='none'?'no enchant':x.cur)).join('\n')||null},!r.en.want?h('span',{class:'muted'},'—'):!r.en.checked?h('span',{class:'muted'},'Not checked'):r.en.none.length||r.en.weak.length?h('span',{class:'pill '+(r.en.none.length?'pen':'late')},(r.en.none.length?r.en.none.length+' missing':'')+(r.en.none.length&&r.en.weak.length?' · ':'')+(r.en.weak.length?r.en.weak.length+' not BiS':'')):h('span',{class:'pill ok'},'✓')),
+        h('td',{class:'small muted'},r.arm.notFound?h('span',{class:'pill late'},'Not found'):r.arm.checked?fmt(r.arm.checked):'—'))))))),
+    teamGrid()]};
 function teamGrid(){const ps=active();const ls=lists();
   const cell=(p,r)=>{if(!r)return h('td',{class:'c',style:{color:'var(--muted)'}},'·');const w=r.shown;const st=r.have?['ok','✓','Wearing BiS: '+r.e.item.name]:r.pre?['late','½','Wearing the pre-raid pick '+r.e.pre+'; BiS is '+r.e.item.name]:r.known?['pen','✕','Wearing '+(w?w.name:'something else')+'; BiS is '+r.e.item.name+(r.e.boss?' ('+r.e.boss+')':'')]:['','?','Not checked; BiS is '+r.e.item.name+(r.e.boss?' ('+r.e.boss+')':'')];
     const pill=h('span',{class:'pill '+st[0],style:{padding:'2px 6px'}},st[1]);
@@ -877,7 +1020,7 @@ async function award(give){const s=session,c=cfg(),amt=+c.penaltyAmount||0,win=P
     const winRolled=rolled.some(p=>p.id===win.id);
     if(give)await addPending(P(win.id),amt,id,'Won '+k.name,(!keepPen()&&winRolled)?[]:null);
     if(['Main spec','Tier'].includes(s.type)){const r=bisOf(win).rows.find(x=>same(x.e.item,k));const ck=catOf(k);const sl=r?r.slot:(ck&&SLOTS.includes(ck.slot)?ck.slot:null);
-      if(sl)await W('update','players/'+win.id,{gear:{[sl]:{item:{id:k.id||null,name:k.name,quality:k.quality??null},at:Date.now(),lootId:id}}})}
+      if(sl)await W('update','players/'+win.id,{gear:{[sl]:{item:{id:k.id||null,name:k.name,quality:k.quality??null},at:Date.now(),lootId:id,src:'loot',enchant:null}}})}
     toast(k.name+' → '+win.name+(give?(keepPen()?` (now −${pen(P(win.id))})`:` (−${amt} next roll)`):''))},{lootId:id});
     try{const nn=D.nights[s.nightId];if(nn&&s.item)vdoc(nn,s.item,{open:false})}catch(e){}
     const keep={raid:s.raid,boss:s.boss,nightId:s.nightId};session=Object.assign(newSession(),keep);render()}
@@ -1365,6 +1508,7 @@ V.me=()=>{const amt=cfg().penaltyAmount;const head=[h('h1',{},'My raider page'),
     h('div',{class:'row spread'},h('h2',{style:{margin:0,fontSize:'22px',color:CLASS_COLORS[p.cls]||'inherit'}},p.name,h('span',{class:'muted small',style:{fontWeight:400,marginLeft:'8px'}},[p.cls,p.spec].filter(Boolean).join(' · '))),
       h('div',{class:'row'},h('a',{href:'#player-'+p.id,class:'btn sm'},'Full player page'),h('button',{class:'btn sm',onclick:async()=>{if(await ask('Pick a different character?','Your wishlist request stays, but an officer will see the new character.','Change'))saveMyReq({playerId:''})}},'Not you?'))),
     h('div',{class:'kpis',style:{marginTop:'12px'}},h('div',{class:'kpi'},h('b',{style:{color:pe?'var(--pen)':'var(--ok)'}},pe?'−'+pe:'None'),h('span',{},keepPen()?(pe?'Comes off every /roll until an officer clears it':'No roll penalty'):(pe?'Comes off your next /roll':'No penalty on your next roll'))),kpi(b.pct==null?'—':b.pct+'%','BiS ('+b.have+' of '+b.set+' slots)'),kpi(s.pct==null?'—':s.pct+'%','Attendance'),kpi(s.total,'Items received')),
+    meNextPanel(p),
     h('div',{class:'grid gm'},h('div',{},
       h('div',{class:'panel stack'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'My wishlist request'),h('span',{class:'muted small'},items.length+'/15')),
         items.length?h('div',{class:'scroll'},h('table',{class:'stack'},h('thead',{},h('tr',{},['Item','Priority','Note','Status',''].map(t=>h('th',{},t)))),h('tbody',{},items.map((x,i)=>{const st=reqStatus(p.id,x.item,me);const k=catOf(x.item)||{};const R=RSTAT[st];
@@ -1374,7 +1518,7 @@ V.me=()=>{const amt=cfg().penaltyAmount;const head=[h('h1',{},'My raider page'),
         sugg.length?h('div',{},h('div',{class:'small',style:{fontWeight:600,margin:'4px 0'}},'From your BiS list'),h('div',{class:'row',style:{gap:'6px'}},sugg.slice(0,18).map(r=>h('button',{class:'btn sm',title:r.slot+' · '+[r.e.raid,r.e.boss].filter(Boolean).join(' · '),onclick:()=>add(r.e.item)},'+ ',itemEl(r.e.item))))):null,
         h('div',{},h('div',{class:'small',style:{fontWeight:600,margin:'8px 0 4px'}},'Search for an item'),itemPicker(it=>add(it)))),
       gearChartPanel(p)),
-      h('div',{},mePlanPanel(p),meKeysProfPanel(p),h('div',{class:'panel'},h('h2',{},'On my wishlist now ('+ws.length+')'),ws.length?ws.sort((a,x)=>PRIOS.indexOf(a.priority)-PRIOS.indexOf(x.priority)).map(w=>h('div',{class:'row spread small',style:{padding:'4px 0',borderBottom:'1px solid var(--line)'}},itemEl(w.item),h('span',{class:'muted'},w.priority||''))):h('p',{class:'muted small'},'Approved items show here.')),
+      h('div',{},mePlanPanel(p),meKeysProfPanel(p),enchPanel(p),h('div',{class:'panel'},h('h2',{},'On my wishlist now ('+ws.length+')'),ws.length?ws.sort((a,x)=>PRIOS.indexOf(a.priority)-PRIOS.indexOf(x.priority)).map(w=>h('div',{class:'row spread small',style:{padding:'4px 0',borderBottom:'1px solid var(--line)'}},itemEl(w.item),h('span',{class:'muted'},w.priority||''))):h('p',{class:'muted small'},'Approved items show here.')),
         h('div',{class:'panel'},h('h2',{},'My loot'),s.l.length?s.l.slice(0,10).map(l=>h('div',{class:'row spread small',style:{padding:'4px 0',borderBottom:'1px solid var(--line)'}},itemEl(l.item),h('span',{class:'muted'},fmt(l.date)+(l.penaltyGiven?' · −'+l.penaltyGiven:'')))):h('p',{class:'muted small'},'No items yet.'))))]};
 function reqPending(){if(!canWrite)return[];const out=[];Object.values(D.wishreq||{}).forEach(r=>{const p=P(r.playerId);if(!p)return;(r.items||[]).forEach(x=>{if(!x||!x.item||!x.item.name)return;if(reqStatus(p.id,x.item,r.id)!=='wait')return;out.push({r,p,x,k:reqKey(x.item)})})});return out}
 async function approveReq(list){if(!list.length)return;await tx('Approved '+list.length+' wishlist item'+(list.length===1?'':'s')+' for '+[...new Set(list.map(o=>o.p.name))].join(', '),async()=>{for(const o of list){await W('set','wishlist/rq-'+slug(o.r.id).slice(0,24)+'-'+o.k.slice(0,60),{playerId:o.p.id,item:{id:Number.isFinite(+o.x.item.id)&&+o.x.item.id>0?+o.x.item.id:null,name:String(o.x.item.name).slice(0,120),quality:[0,1,2,3,4,5].includes(+o.x.item.quality)&&o.x.item.quality!==null&&o.x.item.quality!==''?+o.x.item.quality:null},priority:PRIOS.includes(o.x.priority)?o.x.priority:'Nice to have',note:String(o.x.note||'').slice(0,80),at:Date.now(),src:'raider'})}});toast('Approved')}
@@ -1474,12 +1618,27 @@ function benchPanel(C){const B=benchInfo(C);if(!B)return null;
     C.n?h('button',{class:'btn sm',style:{marginTop:'8px'},onclick:async()=>{const ids=B.list.map(o=>o.x.id).filter(Boolean);if(!ids.length)return;if(!await ask('Bench these '+ids.length+'?',B.list.map(o=>o.x.name).join(', ')+' will be marked Bench for this raid. They still count as attending.','Bench them'))return;const a={};ids.forEach(id=>a[id]='bench');await tx('Benched '+ids.length+' for '+fmt(C.n.date),()=>W('update','nights/'+C.n.id,{attendance:a}))}},'Mark them as Bench'):h('p',{class:'muted small'},'Start the raid night to mark them as Bench.'))}
 
 // next raid card for everyone
+function myNext(p){if(!p)return null;const mine=sg=>sg?(sg.entries||[]).find(e=>{const m=matchEntry(e);return m&&m.id===p.id})||null:null;const t=nights().find(n=>n.date===raidDay());
+  if(t){const sg=t.raidify&&D.signups[t.raidify.raidId];return{raid:t.raid,date:t.date,time:(sg||{}).time||'',url:t.raidify&&t.raidify.url,en:mine(sg),inLineup:(lineupOf(t)||[]).includes(p.id),live:true}}
+  const up=upcomingSignups()[0];return up?{raid:up.instance||up.title,date:up.date,time:up.time,url:up.url,en:mine(up),live:false}:null}
+const SGW={in:'signed up',standby:'on standby',waitlist:'on the waitlist',tentative:'tentative',late:'coming late',declined:'declined'};
+function signLine(x){if(!x)return null;if(x.live&&x.inLineup)return['ok','In tonight’s lineup'];const e=x.en;if(!e)return['pen','Not signed up yet'];if(e.status==='in')return['ok','Signed up'+(e.role?' as '+e.role:'')];if(e.status==='declined')return['pen','You declined this one'];return['late','Signed up, '+(SGW[e.status]||e.status)]}
+function meNextPanel(p){const x=myNext(p);if(!x)return null;const sl=signLine(x);const items=[];const it=(st,txt,extra)=>items.push(h('div',{class:'row',style:{gap:'8px',padding:'5px 0',borderTop:'1px solid var(--line)',flexWrap:'nowrap',alignItems:'flex-start'}},h('b',{style:{color:st==='ok'?'var(--ok)':st==='pen'?'var(--pen)':st==='late'?'var(--warn)':'var(--muted)',minWidth:'16px'}},st==='ok'?'✓':st==='pen'?'✗':st==='late'?'!':'•'),h('div',{class:'small',style:{minWidth:0}},txt,extra||null)));
+  it(sl[0],sl[1],sl[0]!=='ok'&&safeUrl(x.url)?h('div',{},h('a',{class:'btn sm',style:{marginTop:'4px'},href:safeUrl(x.url),target:'_blank',rel:'noopener'},'Sign up on Raidify')):null);
+  const aw=awayOn(p,x.date);if(aw)it('late','You marked yourself away'+(aw.note?': '+aw.note:''));
+  raidKeys(x.raid).filter(k=>k.each).forEach(k=>it(hasKey(p,k.k.id)?'ok':'pen',hasKey(p,k.k.id)?k.k.name+': got it':'You need the '+k.k.name+(k.k.note?' ('+k.k.note+')':'')+'. Tick it under Attunements once you have it.'));
+  const en=enchOf(p);if(en.want){if(!en.checked)it('','Enchants not checked yet. They come from the armory once a day.');else if(en.none.length||en.weak.length)it(en.none.length?'pen':'late',(en.none.length?'Missing enchant'+(en.none.length===1?'':'s')+': '+en.none.map(r=>r.slot+' → '+enLabel(r.rec.now)).join('; '):'')+(en.none.length&&en.weak.length?'. ':'')+(en.weak.length?'Better enchant available: '+en.weak.map(r=>r.slot+' → '+enLabel(r.rec.now)).join('; '):''));else it('ok','Every recommended enchant is on')}
+  const pe=pen(p);it(pe?'late':'ok',pe?'−'+pe+(keepPen()?' comes off every roll until an officer clears it':' comes off your next roll'):'No roll penalty');
+  const info=rinfo(x.raid);if(info.prep)it('','Prep: '+info.prep);
+  return h('div',{class:'panel',style:{borderColor:'var(--accent)'}},h('div',{class:'row spread'},h('div',{},h('div',{class:'small muted'},x.live?'Raiding tonight':'Your next raid'),h('div',{style:{fontSize:'18px',fontWeight:700}},x.raid),h('div',{class:'small'},fmt(x.date,true)+(x.time?' · '+hm(x.time):''))),
+    h('a',{class:'btn sm',href:'#assign'},'Boss assignments')),h('div',{style:{marginTop:'8px'}},items))}
 function nextRaidCard(){const t=nights().find(n=>n.date===raidDay());const up=upcomingSignups()[0];
   const x=t?{raid:t.raid,date:t.date,time:(t.raidify&&D.signups[t.raidify.raidId]||{}).time||'',n:(lineupOf(t)||[]).length,of:raidSize(t.raid),url:t.raidify&&t.raidify.url,live:true}:up?{raid:up.instance||up.title,date:up.date,time:up.time,n:up.entries.filter(e=>e.status==='in').length,of:up.of||raidSize(up.instance),url:up.url}:null;
   if(!x)return null;const me_=myP();const pe=me_?pen(me_):0;const amt=cfg().penaltyAmount;
   return h('div',{class:'panel',style:{display:'flex',flexWrap:'wrap',gap:'12px',alignItems:'center',justifyContent:'space-between',borderColor:'var(--accent)'}},
     h('div',{},h('div',{class:'small muted'},x.live?'Raiding tonight':'Next raid'),h('div',{style:{fontSize:'20px',fontWeight:700}},x.raid),h('div',{class:'small'},fmt(x.date,true)+(x.time?' · '+hm(x.time):'')+' · '+x.n+'/'+x.of+' '+(x.live?'in the lineup':'signed up')),
-      me_?h('div',{class:'small',style:{marginTop:'4px',color:pe?'var(--pen)':'var(--ok)'}},me_.name+': '+(keepPen()?(pe?'−'+pe+' on your rolls':'no roll penalty'):(pe?'−'+pe+' on your next roll':'no penalty on your next roll'))):null),
+      me_?h('div',{class:'small',style:{marginTop:'4px',color:pe?'var(--pen)':'var(--ok)'}},me_.name+': '+(keepPen()?(pe?'−'+pe+' on your rolls':'no roll penalty'):(pe?'−'+pe+' on your next roll':'no penalty on your next roll'))):null,
+      me_?(()=>{const sl=signLine(myNext(me_));return sl?h('div',{class:'small',style:{color:sl[0]==='ok'?'var(--ok)':sl[0]==='pen'?'var(--pen)':'var(--warn)'}},(sl[0]==='ok'?'✓ ':'')+sl[1]):null})():null),
     h('div',{class:'row'},safeUrl(x.url)?h('a',{class:'btn',href:safeUrl(x.url),target:'_blank',rel:'noopener'},'Sign up on Raidify'):null,h('a',{class:'btn',href:'#assign'},'Boss assignments'),h('a',{class:'btn pri',href:'#me'},'My raider page')))}
 
 // full backup
@@ -1571,6 +1730,8 @@ function readyRows(C){const keys=raidKeys(C.raid);return C.people.map(x=>{const 
   if(p){const gm=guildMember(p);lvl=gm?gm.l:null;if(lvl!=null&&lvl<60)iss.push(['pen','Level '+lvl]);
     keys.filter(k=>k.each&&!hasKey(p,k.k.id)).forEach(k=>iss.push(['pen','No '+k.k.name]));
     if(!x.role)iss.push(['late','No role']);if(!p.bisList&&!Object.keys(p.bis||{}).length)iss.push(['late','No BiS list']);
+    {const en=enchOf(p);const nm=a=>a.map(r=>ESLOT[r.slot]||r.slot).join(', ');const tip=a=>a.map(r=>r.slot+': '+(r.st==='none'?'no enchant':r.cur)+' · BiS '+enLabel(r.rec.now)).join('\n');
+      if(en.none.length)iss.push(['late',en.none.length>2?en.none.length+' enchants missing':'No enchant: '+nm(en.none),tip(en.none)]);if(en.weak.length)iss.push(['late',en.weak.length>2?en.weak.length+' enchants not BiS':'Not BiS enchant: '+nm(en.weak),tip(en.weak)])}
     const sv=savedTo(C.raid,p.id,C.date,C.n&&C.n.id);if(sv.length)iss.push(['late','Already saved ('+fmt(sv[0].date)+')']);
     const aw=awayOn(p,C.date);if(aw)iss.push(['pen','Marked away'+(aw.note?': '+aw.note:'')]);
     if(rankOf(p)==='Pug')iss.push(['','Pug'])}else{iss.push(['','Not on your roster']);if(guildLoaded()&&!guildMember(x.name))iss.push(['','Not in guild'])}
@@ -1579,11 +1740,15 @@ function readinessPanel(C){const rows=readyRows(C);const keys=raidKeys(C.raid);c
   const raidKey=keys.filter(k=>!k.each).map(k=>({k,has:C.people.filter(x=>x.p&&hasKey(x.p,k.k.id))}));const info=rinfo(C.raid);
   return h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Readiness'),h('span',{class:'small'},h('b',{style:{color:'var(--ok)'}},(rows.length-bad.length-warn.length)+' ready'),bad.length?h('b',{style:{color:'var(--pen)'}},' · '+bad.length+' blocked'):null,warn.length?h('b',{style:{color:'var(--warn)'}},' · '+warn.length+' to check'):null)),
     raidKey.map(o=>h('p',{class:'small',style:{margin:'6px 0',color:o.has.length?'var(--ok)':'var(--pen)'}},o.has.length?'✓ '+o.k.k.name+': '+o.has.map(x=>x.name.split(' ')[0]).join(', '):'✗ Nobody coming has the '+o.k.k.name+(o.k.k.note?' ('+o.k.k.note+')':''))),
-    keys.filter(k=>k.each).map(o=>h('p',{class:'muted small',style:{margin:'4px 0'}},'Everyone needs the '+o.k.name+'. Tick it on each player’s page once they have it.')),
+    keys.filter(k=>k.each).map(o=>h('p',{class:'muted small',style:{margin:'4px 0'}},'Everyone needs the '+o.k.name+'. Tick it on each player’s page once they have it; it ticks itself for anyone who’s been in '+C.raid+'.')),
+    (()=>{const E=rows.filter(r=>r.p).map(r=>enchOf(r.p));if(!E.some(e=>e.want))return null;const chk=E.filter(e=>e.checked);const full=chk.filter(e=>!e.none.length&&!e.weak.length).length;const bad=chk.length-full;
+      if(!chk.length)return h('p',{class:'small muted',style:{margin:'6px 0'}},'✦ Enchants not checked yet. They come from the armory once a day.');
+      return h('div',{class:'row small',style:{margin:'6px 0',gap:'8px'}},h('span',{},'✦ Enchants: ',h('b',{style:{color:!bad?'var(--ok)':'inherit'}},full+' of '+chk.length),' checked raiders have every recommended enchant',E.length-chk.length?h('span',{class:'muted'},' · '+(E.length-chk.length)+' not checked yet'):null),
+        bad&&canWrite?h('button',{class:'btn sm',onclick:()=>copyTxt(enchText(C),'Enchant reminder copied for Discord')},'Copy enchant reminder'):null)})(),
     (()=>{const ok=rows.filter(r=>!r.iss.length);return ok.length?h('p',{class:'small',style:{margin:'8px 0'}},h('b',{style:{color:'var(--ok)'}},'✓ Ready: '),ok.map((r,i)=>[i?', ':'',personEl(r.x)])):null})(),
-    rows.some(r=>r.iss.length)?h('div',{class:'scroll'},h('table',{},h('thead',{},h('tr',{},h('th',{},'Raider'),h('th',{class:'n'},'Level'),h('th',{class:'n'},'BiS'),h('th',{},'To sort out'))),
-      h('tbody',{},rows.filter(r=>r.iss.length).sort((a,b)=>b.iss.filter(i=>i[0]==='pen').length-a.iss.filter(i=>i[0]==='pen').length||b.iss.length-a.iss.length).map(r=>h('tr',{},h('td',{},personEl(r.x)),h('td',{class:'n'},r.lvl==null?h('span',{class:'muted'},'—'):r.lvl),h('td',{class:'n'},r.bis==null?h('span',{class:'muted'},'—'):r.bis+'%'),
-        h('td',{},r.iss.length?h('div',{class:'row',style:{gap:'4px'}},r.iss.map(i=>h('span',{class:'pill '+i[0]},i[1]))):h('span',{class:'small',style:{color:'var(--ok)'}},'✓ Ready'))))))):null,
+    rows.some(r=>r.iss.length)?h('div',{class:'scroll'},h('table',{},h('thead',{},h('tr',{},h('th',{},'Raider'),h('th',{class:'n md-hide'},'Level'),h('th',{class:'n'},'BiS'),h('th',{},'To sort out'))),
+      h('tbody',{},rows.filter(r=>r.iss.length).sort((a,b)=>b.iss.filter(i=>i[0]==='pen').length-a.iss.filter(i=>i[0]==='pen').length||b.iss.length-a.iss.length).map(r=>h('tr',{},h('td',{},personEl(r.x)),h('td',{class:'n md-hide'},r.lvl==null?h('span',{class:'muted'},'—'):r.lvl),h('td',{class:'n'},r.bis==null?h('span',{class:'muted'},'—'):r.bis+'%'),
+        h('td',{},r.iss.length?h('div',{class:'row',style:{gap:'4px'}},r.iss.map(i=>h('span',{class:'pill '+i[0],title:i[2]||null,style:{whiteSpace:'normal'}},i[1]))):h('span',{class:'small',style:{color:'var(--ok)'}},'✓ Ready'))))))):null,
     h('div',{class:'f',style:{marginTop:'10px'}},h('label',{},'Prep for '+C.raid+' (shows on the pre-raid post and the raid sheet)'),h('textarea',{rows:2,placeholder:C.raid==="Onyxia's Lair"?'e.g. Tanks: fire resistance gear. Everyone: Greater Fire Protection Potion, flask, food.':'e.g. Flask, food, nature resistance for the second boss',style:{width:'100%',fontFamily:'inherit'},onchange:e=>saveRinfo(C.raid,{prep:e.target.value.slice(0,400)})},info.prep||'')))}
 
 // ---- week plan and goals
@@ -1764,18 +1929,26 @@ function srPanel(n){const L=srOf(n);const open=n.sr&&n.sr.on;
 
 // ---- self-reported attunements and professions
 function selfKeys(p){const o={};[...reqOf(p),...myReqFor(p)].forEach(r=>Object.entries(r.keys||{}).forEach(([k,v])=>{if(v===true)o[k]=true}));return o}
-const hasKey=(p,id)=>!!(p&&((p.keys||{})[id]||selfKeys(p)[id]));
+function autoKey(p,id){const k=(cfg().keys||[]).find(x=>x.id===id);if(!p||!k)return null;const nm=normName(k.name);
+  const w=Object.entries(p.gear||{}).find(([sl,g])=>g&&g.item&&normName(g.item.name)===nm);if(w)return'Wearing it';
+  const rs=(cfg().raids||[]).map(r=>r.name).filter(r=>raidKeys(r).some(x=>x.k.id===id&&x.each));if(!rs.length)return null;
+  const n=nights().filter(n=>rs.includes(n.raid)&&attendedOn(n,p.id)).sort((a,b)=>a.date.localeCompare(b.date))[0];return n?'In '+n.raid+' on '+fmt(n.date):null}
+const hasKey=(p,id)=>!!(p&&((p.keys||{})[id]||selfKeys(p)[id]||autoKey(p,id)));
 const PROFS=['Alchemy','Blacksmithing','Enchanting','Engineering','Herbalism','Leatherworking','Mining','Skinning','Tailoring','Cooking','First Aid','Fishing'];
-function profOf(p){const m={};if(!p)return m;(Array.isArray(p.prof)?p.prof:[]).forEach(x=>{if(x&&PROFS.includes(x.n))m[x.n]=Math.max(0,Math.min(300,+x.s||0))});[...reqOf(p),...myReqFor(p)].forEach(r=>(Array.isArray(r.prof)?r.prof:[]).forEach(x=>{if(x&&PROFS.includes(x.n)&&m[x.n]==null)m[x.n]=Math.max(0,Math.min(300,+x.s||0))}));return m}
+const armProf=p=>p&&p.armory&&Array.isArray(p.armory.prof)?p.armory.prof.filter(x=>x&&PROFS.includes(x.n)):[];
+function profOf(p){const m={};if(!p)return m;[...armProf(p),...(Array.isArray(p.prof)?p.prof:[])].forEach(x=>{if(x&&PROFS.includes(x.n)&&m[x.n]==null)m[x.n]=Math.max(0,Math.min(300,+x.s||0))});[...reqOf(p),...myReqFor(p)].forEach(r=>(Array.isArray(r.prof)?r.prof:[]).forEach(x=>{if(x&&PROFS.includes(x.n)&&m[x.n]==null)m[x.n]=Math.max(0,Math.min(300,+x.s||0))}));return m}
 let mePr={n:'Tailoring',s:''};
-function meKeysProfPanel(p){const r=D.myreq||{};const ks=r.keys&&typeof r.keys==='object'?r.keys:{};const pr=(Array.isArray(r.prof)?r.prof:[]).filter(x=>x&&PROFS.includes(x.n));
+function meKeysProfPanel(p){const r=D.myreq||{};const ks=r.keys&&typeof r.keys==='object'?r.keys:{};const ap=armProf(p);const pr=(Array.isArray(r.prof)?r.prof:[]).filter(x=>x&&PROFS.includes(x.n));const prOwn=pr.filter(x=>!ap.some(y=>y.n===x.n));
   return h('div',{class:'panel stack'},h('h2',{},'Attunements and professions'),
-    (cfg().keys||[]).length?(cfg().keys||[]).map(k=>{const off=!!(p.keys||{})[k.id];return h('label',{class:'chk small'},h('input',{type:'checkbox',checked:off||!!ks[k.id],disabled:off,onchange:e=>saveMyReq({keys:Object.assign({},ks,{[k.id]:e.target.checked})})}),h('b',{},k.name),k.note?h('span',{class:'muted'},' · '+k.note):null,off?h('span',{class:'pill ok',style:{marginLeft:'6px'}},'Confirmed by an officer'):null)}):null,
+    (cfg().keys||[]).length?(cfg().keys||[]).map(k=>{const off=!!(p.keys||{})[k.id];const au=autoKey(p,k.id);return h('label',{class:'chk small',style:{flexWrap:'wrap',rowGap:'4px'}},h('input',{type:'checkbox',checked:off||!!au||!!ks[k.id],disabled:off||!!au,onchange:e=>saveMyReq({keys:Object.assign({},ks,{[k.id]:e.target.checked})})}),h('b',{},k.name),k.note?h('span',{class:'muted'},' · '+k.note):null,off?h('span',{class:'pill ok',style:{marginLeft:'6px'}},'Confirmed by an officer'):au?h('span',{class:'pill ok',style:{marginLeft:'6px'},title:'Worked out from your gear or the raid log'},'✓ '+au):null)}):null,
+    (cfg().keys||[]).length?h('p',{class:'muted small',style:{margin:0}},'The armory doesn’t show attunements, so tick yours. Attunements everyone needs to enter a raid tick themselves once you’ve been in that raid.'):null,
     h('div',{class:'small',style:{fontWeight:600,marginTop:'6px'}},'Professions'),
-    pr.length?pr.map((x,i)=>h('div',{class:'row spread small'},h('span',{},x.n+' ',h('b',{},String(x.s||'?'))),h('button',{class:'btn sm','aria-label':'Remove '+x.n,onclick:()=>saveMyReq({prof:pr.filter((_,j)=>j!==i)})},'✕'))):h('p',{class:'muted small',style:{margin:0}},'None added yet.'),
+    ap.map(x=>h('div',{class:'row spread small'},h('span',{},x.n+' ',h('b',{},String(x.s||'?'))),h('span',{class:'pill ok',title:'Read from the armory'+(p.armory&&p.armory.checked?' on '+fmt(p.armory.checked):'')},'From the armory'))),
+    prOwn.map(x=>h('div',{class:'row spread small'},h('span',{},x.n+' ',h('b',{},String(x.s||'?'))),h('button',{class:'btn sm','aria-label':'Remove '+x.n,onclick:()=>saveMyReq({prof:pr.filter(y=>y.n!==x.n)})},'✕'))),
+    !ap.length&&!prOwn.length?h('p',{class:'muted small',style:{margin:0}},'None yet. They fill in from the armory once a day, or add yours below.'):null,
     h('div',{class:'row'},sel(PROFS,mePr.n,v=>mePr.n=v,{'aria-label':'Profession'}),h('input',{type:'number',min:1,max:300,placeholder:'Skill',value:mePr.s,oninput:e=>mePr.s=e.target.value,style:{width:'80px'}}),
       h('button',{class:'btn',onclick:()=>{const s=Math.max(1,Math.min(300,+mePr.s||0));if(!s)return toast('Add your skill level',true);const L=[...pr.filter(x=>x.n!==mePr.n),{n:mePr.n,s}].slice(0,6);mePr.s='';saveMyReq({prof:L})}},'Add')),
-    h('p',{class:'muted small',style:{margin:0}},'Officers use these to plan attunements and who crafts which BiS items.'))}
+    h('p',{class:'muted small',style:{margin:0}},ap.length?'Professions come from the armory once a day. Add one here only if it’s missing. Officers use these to plan who crafts which BiS items.':'Officers use these to plan attunements and who crafts which BiS items.'))}
 function craftingPanel(){const need={};active().forEach(p=>bisOf(p).rows.forEach(r=>{if(r.have||r.e.raid!=='Crafted')return;const k=normName(r.e.item.name);(need[k]=need[k]||{item:r.e.item,prof:r.e.boss||'',who:[]}).who.push(p)}));
   const crafters=prof=>active().map(p=>({p,s:profOf(p)[prof]})).filter(x=>x.s!=null).sort((a,b)=>b.s-a.s);const list=Object.values(need).sort((a,b)=>b.who.length-a.who.length||a.prof.localeCompare(b.prof));
   const dir=PROFS.map(pr=>({pr,c:crafters(pr)})).filter(x=>x.c.length);
@@ -1920,7 +2093,7 @@ function drawHeader(){const c=cfg();$('#gname').textContent=c.guild;$('#gsub').t
   const cur=lab[view]||(view==='player'?'Player':'');const nav=$('#nav');const open=nav.classList.contains('open');
   nav.replaceChildren(h('button',{id:'navbtn',type:'button','aria-expanded':open?'true':'false','aria-controls':'navgs',onclick:()=>{nav.classList.toggle('open');$('#navbtn').setAttribute('aria-expanded',nav.classList.contains('open')?'true':'false')}},'☰ Menu',h('span',{class:'cur'},cur)),
     h('div',{class:'gs',id:'navgs',style:{display:''}},groups.map(([gl,ks])=>h('div',{class:'g',role:'group','aria-label':gl},h('span',{class:'gl'},gl),ks.map(link)))))}
-const NAVG=[['Raid',['overview','me','plan','assign','week','raidnight','sheet','handout']],['Loot',['loot','wishlist','bis','items','addon']],['Guild',['history','attendance','roster','insights']],['More',['members','changes','setup','oguide','help']]];
+const NAVG=[['Raid',['overview','me','plan','assign','week','raidnight','sheet','handout']],['Loot',['loot','wishlist','bis','gear','items','addon']],['Guild',['history','attendance','roster','insights']],['More',['members','changes','setup','oguide','help']]];
 let pendingRender=false;
 function editing(){const a=document.activeElement;return a&&$('#main').contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox'}
 const okView=v=>!!V[v]||/^player-[A-Za-z0-9]+(~[A-Za-z0-9]+)?$/.test(v);
@@ -1940,6 +2113,7 @@ function listen(col,key){db.collection(col).onSnapshot(snap=>{const m={};snap.do
   try{[db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')])}catch(e){}
   if(!db){$('#main').replaceChildren(h('div',{class:'panel'},h('h1',{},'Sign in to see the records'),h('p',{},'Sign in with Discord and reload this page.')));$('#mode').textContent='Signed out';return}
   if(user){try{const c=await user.can('data.write');canWrite=c===null?true:!!c}catch(e){canWrite=false}if(!canWrite){try{canAsk=(await user.can('data.interact'))===true}catch(e){}}try{me=await user.id()}catch(e){}}else canWrite=true;
+  if(!location.hash&&!canWrite&&canAsk&&view==='overview'){view='me';try{history.replaceState(null,'','#me')}catch(e){}}
   loadTimer=setTimeout(()=>{stale=true;render()},10000);
   db.doc('meta/refresh').onSnapshot(s=>{D.refresh=s.exists?Object.assign({},s.data()):null;soon()},e=>{});
   db.doc('meta/guildroster').onSnapshot(sn=>{D.guild=sn.exists?Object.assign({},sn.data()):null;soon()},e=>{});
