@@ -5,7 +5,7 @@
 <script src="supabase.js"></script>
 <script src="config.js"></script>
 <script src="runtime.js"></script>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Dungeons After Midnight loot council</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -121,6 +121,8 @@ dialog::backdrop{background:#0009}
 </style>
 <style>
 [hidden]{display:none!important}
+@media(max-width:720px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
+.badv{border-color:var(--pen)!important;color:var(--pen)}
 .om{display:none}@media(max-width:720px){.om{display:inline}}
 .rhead{display:flex;gap:12px;align-items:flex-start}.rhead>.row{flex:none;flex-wrap:nowrap}.rsum{margin:4px 2px 10px;line-height:1.7}input[type=url]{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px}
 .toast{width:max-content}
@@ -161,7 +163,7 @@ body.noscroll{overflow:hidden}
 .toast.act{pointer-events:auto}.toast button{margin-left:12px;background:none;border:1px solid #7a58b0;color:#e6d4ff;border-radius:8px;padding:4px 12px;cursor:pointer;font-weight:600}
 .note .btn,.tbl{flex:none}
 @media(max-width:720px){
- .sheet{padding:0;align-items:stretch}.scard{max-height:none;height:100dvh;border:0;border-radius:0}.shead{padding:10px 14px}.stitle{font-size:17px}.sbody{padding:10px 12px}.sfoot{padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+ .sheet{padding:0;align-items:stretch}.sheet{top:var(--vt,0);bottom:auto;height:var(--vh,100dvh)}.scard{max-height:none;height:100%;border:0;border-radius:0}.shead{padding:10px 14px}.stitle{font-size:17px}.sbody{padding:10px 12px}.sfoot{padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
  .crow{flex-direction:column;align-items:stretch;gap:8px}.cact{justify-content:space-between}.pickb{min-width:88px;min-height:42px!important}.rres{min-width:0}.fline .btn.big{flex:1 1 100%}.fopts input[type=text]{flex:1 1 100%}
  .bbody{padding-left:0}.rtabs{gap:2px;justify-content:space-between}.rtabs button{padding:8px 9px;font-size:14px}.cnt{margin-left:4px;padding:0 5px;min-width:16px}.menu-b{right:0;max-width:calc(100vw - 40px)}.arow{flex-wrap:wrap}.arow .an{flex:1 1 100%}.seg{flex:1}.seg button{flex:1}.pbar{font-size:14px}.pbar~.rtabs{top:64px}.crow.slim{flex-direction:row;align-items:center}.crow.slim .cact{justify-content:flex-end}.crow.slim .pickb{min-width:0}
 }
@@ -222,6 +224,7 @@ const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const raidDay=()=>{const d=new Date();if(d.getHours()<6)d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 function fmt(iso,long){if(!iso)return'';const [y,m,d]=iso.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,long?{weekday:'short',month:'short',day:'numeric',year:'numeric'}:{month:'short',day:'numeric',year:y!==new Date().getFullYear()?'numeric':undefined})}
+function doSel(vals,on,attrs={}){return h('select',{...attrs,onchange:e=>{const v=e.target.value;e.target.value='';e.target.blur();if(v)on(v)}},vals.map(([v,l])=>h('option',{value:v},l)))}
 function sel(vals,cur,on,attrs={}){return h('select',{...attrs,onchange:e=>on(e.target.value)},vals.map(v=>{const [val,lab]=Array.isArray(v)?v:[v,v===''?'—':v];return h('option',{value:val,selected:String(val)===String(cur??'')},lab)}))}
 function toast(m,err,act){const t=$('#toast');t.replaceChildren(document.createTextNode(m),...(act?[h('button',{type:'button',onclick:()=>{t.className='toast';act.fn()}},act.label)]:[]));t.className='toast show'+(err?' err':'')+(act?' act':'');clearTimeout(toast.t);toast.t=setTimeout(()=>t.className='toast',act?9000:Math.max(2800,String(m).length*55))}
 const cfg=()=>Object.assign({},DEFAULT_CFG,D.cfg||{});
@@ -383,8 +386,8 @@ async function pSave(op,path,data){const [c,id]=path.split('/');const val=data==
   if(op==='delete')delete m[id];else{const v=op==='set'?val:pMerge(cur,val);if(c==='items')v._key=id;else v.id=id;if(c==='nights'&&v.attendance)v.attendance=Object.fromEntries(Object.entries(v.attendance).filter(([k,x])=>x));m[id]=v}
   D[c]=m;soon()}
 function guardDb(real){const gate=cb=>s=>{if(!practice)cb(s)};const wc=c=>({orderBy:(...a)=>wc(c.orderBy(...a)),limit:(...a)=>wc(c.limit(...a)),onSnapshot:(cb,er)=>c.onSnapshot(gate(cb),er)});
-  return{collection:n=>wc(real.collection(n)),doc:path=>{const d=real.doc(path);return{id:d.id,onSnapshot:(cb,er)=>d.onSnapshot(gate(cb),er),get:()=>d.get(),set:x=>practice?pSave('set',path,x):d.set(x),update:x=>practice?pSave('update',path,x):d.update(x),delete:()=>practice?pSave('delete',path):d.delete()}}}}
-function startPractice(){practice=true;rnId='';rnStart=true;session=null;openBoss=null;rnTab='loot';rnD.mode='';rnD.pick=null;rnD.rf=null;if(view!=='raidnight')location.hash='raidnight';render();window.scrollTo(0,0);toast('Practice mode: nothing you do is saved')}
+  return{collection:n=>wc(real.collection(n)),doc:path=>{const d=real.doc(path);return{id:d.id,onSnapshot:(cb,er)=>d.onSnapshot(gate(cb),er),get:()=>practice?Promise.resolve((([c,id])=>{const v=D[c]&&D[c][id];return{id,exists:!!v,data:()=>v?clean(v):undefined}})(path.split('/'))):d.get(),set:x=>practice?pSave('set',path,x):d.set(x),update:x=>practice?pSave('update',path,x):d.update(x),delete:()=>practice?pSave('delete',path):d.delete()}}}}
+function startPractice(){practice=true;const rd=raidDay();const gone=new Set(Object.values(D.nights).filter(n=>n.date===rd).map(n=>n.id));const drop=(o,f)=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>!f(v)));D.nights=drop(D.nights,n=>gone.has(n.id));D.loot=drop(D.loot,l=>gone.has(l.nightId));D.votes=drop(D.votes,v=>gone.has(v.nightId));rnId='';rnStart=true;session=null;openBoss=null;rnTab='loot';rnD.mode='';rnD.touched=false;rnD.paste='';rnD.pick=null;rnD.rf=null;if(view!=='raidnight')location.hash='raidnight';render();window.scrollTo(0,0);toast('Practice mode: nothing you do is saved')}
 function endPractice(){location.hash='raidnight';location.reload()}
 function practiceBar(){return practice?h('div',{class:'pbar',role:'status'},h('span',{},h('b',{},'Practice mode. '),'Try anything: nothing is saved and nobody else sees it.'),h('button',{class:'btn sm',onclick:endPractice},'End practice')):null}
 let curTx=null;
@@ -404,7 +407,16 @@ async function W(op,path,data){
   try{const r=db.doc(path);if(op==='set')await r.set(data);else if(op==='update')await r.update(data);else await r.delete()}
   catch(e){if(e&&e.code==='invalid_argument'&&canWrite!==false){canWrite=false;drawHeader();render();toast('This page is view-only for you. Ask an officer to change your access on the Members tab.',true)}else toast('Couldn’t save: '+((e&&e.message)||e),true);throw e}
 }
-async function undoEntry(e){if(e.undone)return;
+async function takeBack(l){const p=P(l.playerId);const nm=p?p.name:'the player';const has=p&&(p.pending||[]).some(x=>x.lootId===l.id);
+  if(!await ask('Take back '+l.item.name+'?','It’s removed from '+nm+' and the loot log'+(has&&l.penaltyGiven?', and the −'+l.penaltyGiven+' it gave goes too':'')+'. Anything else '+nm+' won stays.','Take back'))return;
+  const e=logFor(l.id);const was=e&&(e.undo||[]).find(o=>o.path==='players/'+l.playerId);const wg=was&&was.before&&was.before.gear||{};
+  await tx('Took back '+l.item.name+' from '+nm,async()=>{await W('delete','loot/'+l.id);const c=P(l.playerId);if(!c)return;
+    if((c.pending||[]).some(x=>x.lootId===l.id)){await setPending(c,c.pending.filter(x=>x.lootId!==l.id));await logPen(c.id,-(+l.penaltyGiven||0),'Took back '+l.item.name)}
+    const sl=Object.keys(c.gear||{}).find(k=>c.gear[k]&&c.gear[k].lootId===l.id);
+    if(sl){const o=wg[sl];const keep=o&&o.item&&!(o.lootId&&!D.loot[o.lootId]);await W('update','players/'+c.id,{gear:{[sl]:{__delete__:true}}});if(keep)await W('update','players/'+c.id,{gear:{[sl]:clean(o)}})}});
+  const ln=l.nightId&&D.nights[l.nightId];if(ln&&(D.votes[voteId(ln,l.item)]||{}).last)vdoc(ln,l.item,{last:null});
+  if(e&&!e.undone)await W('update','log/'+e.id,{undone:true});toast('Took back '+l.item.name+' from '+nm)}
+async function undoEntry(e){if(e.undone)return;if(e.meta&&e.meta.lootId&&D.loot[e.meta.lootId])return takeBack(D.loot[e.meta.lootId]);
   if(!await ask('Undo this change?','“'+e.label+'”. If anything in the same records changed after it, that will be rolled back too.','Undo'))return;
   await tx('Undid: '+e.label,async()=>{for(const o of e.undo.slice().reverse()){if(o.before==null)await W('delete',o.path);else await W('set',o.path,o.before)}});
   await W('update','log/'+e.id,{undone:true});toast('Undone: '+e.label)}
@@ -823,22 +835,25 @@ function teamGrid(){const ps=active();const ls=lists();
     h('p',{class:'muted small'},'Hover a mark to see what they wear and what BiS is.'+(canWrite?' Click any mark to set what that raider has on; Main spec and Tier loot you hand out fills in on its own.':'')))}
 
 // ---- Raid night (one screen, four tabs, hand-outs open over the top)
-let rnId='',rnStart=false,openBoss=null,rnTab='loot',tableHide='';const rnD={date:'',raid:''};const openRest=new Set();
+let rnId='',rnStart=false,openBoss=null,rnTab='loot';const tableHide={};const rnD={date:'',raid:''};const openRest=new Set();
 const plain=(p,extra)=>h('span',{class:'pn',style:Object.assign({color:CLASS_COLORS[(p||{}).cls]||'inherit'},extra||{})},p?p.name:'(removed player)');
 const minus=p=>{const v=p?pen(p):0;return v?h('span',{class:'mpen',title:(p.pending||[]).map(x=>x.reason).join(', ')},'−'+v):null};
 const tonightNight=()=>nights().find(n=>n.date===raidDay())||null;
 
 // ---- starting a night
-function pickSignups(x){rnD.date=x.date;if(raidNames().includes(x.instance))rnD.raid=x.instance;rnD.rf=x.raidId;rnD.paste='';rnD.skip=new Set();rnD.touched=false;fillPick(x)}
+function pickSignups(x){rnD.date=x.date;if(raidNames().includes(x.instance))rnD.raid=x.instance;rnD.rf=x.raidId;rnD.paste='';rnD.skip=new Set();rnD.touched=false;rnD.seen=new Set();fillPick(x)}
 // until an officer ticks or unticks someone, the list follows Raidify (the roster can also load after the sign-ups do)
-function fillPick(x){rnD.pick=new Set(x.entries.filter(e=>e.status==='in').map(matchEntry).filter(Boolean).map(p=>p.id))}
+function fillPick(x){const ids=x.entries.filter(e=>e.status==='in').map(matchEntry).filter(Boolean).map(p=>p.id);if(!rnD.touched)rnD.pick=new Set(ids);else ids.forEach(id=>{if(!rnD.seen.has(id))rnD.pick.add(id)});ids.forEach(id=>rnD.seen.add(id))}
 const rnNew=()=>{const x=rnD.rf&&D.signups[rnD.rf];return x?x.entries.filter(e=>e.status==='in'&&!matchEntry(e)):[]};
 async function startNight(){if(rnD.busy)return;rnD.busy=true;render();
-  try{const ns=nights();const add=rnNew().filter(e=>!rnD.skip.has(e.name));for(const e of add)rnD.pick.add(await addFromSignup(e));
-    const ids=[...rnD.pick].filter(id=>P(id));const sg=rnD.rf&&D.signups[rnD.rf];const ex=ns.find(n=>n.date===rnD.date&&n.raid===rnD.raid);
-    if(ex){const doc=clean(ex);delete doc.id;doc.lineup=ids;const a=clean(ex.attendance||{});ids.forEach(id=>{if(!a[id])a[id]='present'});doc.attendance=a;await tx('Lineup for '+fmt(ex.date)+': '+ids.length+' raiders',()=>W('set','nights/'+ex.id,doc));rnId=ex.id}
+  try{const add=rnNew().filter(e=>!rnD.skip.has(e.name));for(const e of add)rnD.pick.add(await addFromSignup(e));
+    const ids=[...rnD.pick].filter(id=>P(id));const sg=rnD.rf&&D.signups[rnD.rf];for(const id of ids)if(P(id).active===false)await W('update','players/'+id,{active:true});
+    let ex=nights().find(n=>n.date===rnD.date&&n.raid===rnD.raid);const nid=nightId(rnD.date,rnD.raid);let joined=false;
+    if(!ex){try{const g=await db.doc('nights/'+nid).get();if(g.exists){ex=Object.assign({},g.data(),{id:nid});D.nights=Object.assign({},D.nights,{[nid]:ex});joined=true}}catch(e){}}
+    if(joined){rnId=nid;toast('Another officer already started this raid, so you’ve joined it')}
+    else if(ex){const cur=ex.attendance||{};const a={};ids.forEach(id=>{if(!cur[id])a[id]='present'});Object.keys(cur).forEach(k=>{if(!ids.includes(k)&&lineupOf(ex))a[k]=''});await tx('Lineup for '+fmt(ex.date)+': '+ids.length+' raiders',()=>W('update','nights/'+ex.id,{lineup:ids,attendance:a}));rnId=ex.id}
     else rnId=await addNight(rnD.date,rnD.raid,ids,sg?{raidId:rnD.rf,title:sg.title,url:sg.url,at:sg.fetchedAt}:null);
-    rnStart=false;session=null;openBoss=null;rnTab='loot';rnD.paste='';rnD.pick=null;rnD.rf=null;rnD.mode='';window.scrollTo(0,0)}
+    rnStart=false;session=null;openBoss=null;rnTab='loot';rnD.paste='';rnD.pick=null;rnD.rf=null;rnD.mode='';rnD.touched=false;window.scrollTo(0,0)}
   finally{rnD.busy=false;render()}}
 function rnPickList(){const pick=rnD.pick||(rnD.pick=new Set());const found=rnD.paste?findSignups(rnD.paste).length:0;const rf=rnD.rf&&D.signups[rnD.rf];
   const list=players().filter(p=>p.active!==false||pick.has(p.id)).sort((a,b)=>(pick.has(b.id)-pick.has(a.id))||(a.order||0)-(b.order||0));
@@ -848,13 +863,13 @@ function rnPickList(){const pick=rnD.pick||(rnD.pick=new Set());const found=rnD.
     h('p',{class:'muted small',style:{margin:'8px 0 0'}},'Someone missing? Start the night, then use “+ Add a pug” under Who’s here.'))}
 function rnCounts(){const g={Tank:0,Healer:0,'Melee DPS':0,'Ranged DPS':0};[...(rnD.pick||[])].map(P).filter(Boolean).forEach(p=>{const r=roleOf(p);if(g[r]!=null)g[r]++});rnNew().filter(e=>!rnD.skip.has(e.name)).forEach(e=>{if(g[e.role]!=null)g[e.role]++});
   return[[g.Tank,'tank'],[g.Healer,'healer'],[g['Melee DPS'],'melee',1],[g['Ranged DPS'],'ranged',1]].map(([n,l,same_])=>h('span',{class:'pill'},n+' '+l+(same_||n===1?'':'s')))}
-function rnStartView(){const c=cfg(),ns=nights(),rd=raidDay(),ups=upcomingSignups(),ton=ups.filter(x=>x.date===rd);
-  if(rnD.rf&&!D.signups[rnD.rf]){rnD.rf=null;rnD.mode=''}
-  if(!rnD.mode||(rnD.mode==='wait'&&ton.length)){if(ton.length){rnD.mode='rf';pickSignups(ton[0])}else rnD.mode=ups.length?'wait':'hand'}
+function rnStartView(){const c=cfg(),ns=nights(),rd=raidDay(),ups=upcomingSignups(),live=tonightNight(),ton=ups.filter(x=>x.date===rd&&!ns.some(n=>n.date===x.date&&(n.raidify&&n.raidify.raidId===x.raidId||n.raid===x.instance)));
+  if(rnD.rf&&!D.signups[rnD.rf]){rnD.rf=null;rnD.mode='';rnD.touched=false}
+  if(!rnD.mode||(rnD.auto&&!rnD.touched&&!rnD.paste)){rnD.auto=true;if(ton.length){if(rnD.mode!=='rf'){rnD.mode='rf';pickSignups(ton[0])}}else if(rnD.mode!=='rf')rnD.mode=!D.signupsIn?'load':live?'hand':ups.length?'wait':'hand'}
   rnD.date=rnD.date||rd;rnD.raid=rnD.raid||c.defaultRaid||raidNames()[0]||'';rnD.pick=rnD.pick||new Set();rnD.skip=rnD.skip||new Set();
-  const sy=D.signupsync;const x=rnD.rf&&D.signups[rnD.rf];if(rnD.mode==='rf'&&x&&!rnD.touched&&!rnD.busy)fillPick(x);const nw=rnNew();const count=rnD.pick.size+nw.filter(e=>!rnD.skip.has(e.name)).length;
+  const sy=D.signupsync;const x=rnD.rf&&D.signups[rnD.rf];if(rnD.mode==='rf'&&x&&!rnD.busy)fillPick(x);const nw=rnNew();const count=rnD.pick.size+nw.filter(e=>!rnD.skip.has(e.name)).length;
   const go=h('button',{class:'btn pri big',disabled:!count||!!rnD.busy||loaded.size<NEED,onclick:startNight},rnD.busy?'Starting…':'Start with '+count+' raider'+(count===1?'':'s'));
-  const use=y=>h('button',{class:'btn',onclick:()=>{rnD.mode='rf';pickSignups(y);render()}},y.instance+' · '+fmt(y.date,true).replace(/, \d{4}$/,'')+' · '+y.entries.filter(e=>e.status==='in').length+' signed up');
+  const use=y=>h('button',{class:'btn',onclick:()=>{rnD.auto=false;rnD.mode='rf';pickSignups(y);render()}},y.instance+' · '+fmt(y.date,true).replace(/, \d{4}$/,'')+' · '+y.entries.filter(e=>e.status==='in').length+' signed up');
   const others=ups.filter(y=>!(rnD.mode==='rf'&&y.raidId===rnD.rf));
   const main=rnD.mode==='rf'&&x?h('div',{class:'panel stack startcard'},
       h('div',{},h('div',{class:'small muted'},x.date===rd?'Tonight':fmt(x.date,true)),h('div',{class:'bigt'},x.instance),h('div',{class:'muted small'},(x.time?hm(x.time)+' · ':'')+x.entries.filter(e=>e.status==='in').length+' signed up · checked '+ago(x.fetchedAt)+' · ',safeUrl(x.url)?h('a',{href:safeUrl(x.url),target:'_blank',rel:'noopener'},'Open in Raidify'):null)),
@@ -863,14 +878,15 @@ function rnStartView(){const c=cfg(),ns=nights(),rd=raidDay(),ups=upcomingSignup
       Date.now()-(x.fetchedAt||0)>3*3600e3?h('p',{class:'small',style:{color:'var(--warn)',margin:0}},'These sign-ups were last checked '+ago(x.fetchedAt)+', so late changes may be missing. You can add or remove people after you start.'):null,
       h('div',{class:'row'},go,h('button',{class:'btn','aria-expanded':rnD.edit?'true':'false',onclick:()=>{rnD.edit=!rnD.edit;render()}},rnD.edit?'Hide the list':'Change who’s coming')),
       rnD.edit?rnPickList():null)
-    :rnD.mode==='wait'?h('div',{class:'panel stack startcard'},h('div',{},h('div',{class:'bigt'},'No raid tonight on Raidify'),h('div',{class:'muted small'},sy?(sy.ok?'Last checked '+ago(sy.lastRun):'Last check failed: '+(sy.summary||'')):'Sign-ups come in every 2 hours, noon to 10 PM.')),h('button',{class:'btn pri',onclick:()=>{rnD.mode='hand';rnD.pick=new Set();render()}},'Start one by hand'))
-    :h('div',{class:'panel stack startcard'},h('h2',{},'Start a night by hand'),h('div',{class:'row'},h('input',{type:'date','aria-label':'Date',value:rnD.date,onchange:e=>rnD.date=e.target.value}),sel(raidNames(),rnD.raid,v=>rnD.raid=v,{'aria-label':'Raid'})),
+    :rnD.mode==='load'?h('div',{class:'panel startcard'},h('div',{class:'bigt'},'Getting tonight’s sign-ups…'),h('div',{class:'muted small'},'This takes a second or two.'))
+    :rnD.mode==='wait'?h('div',{class:'panel stack startcard'},h('div',{},h('div',{class:'bigt'},'No raid tonight on Raidify'),h('div',{class:'muted small'},sy?(sy.ok?'Last checked '+ago(sy.lastRun):'Last check failed: '+(sy.summary||'')):'Sign-ups come in every 2 hours, noon to 10 PM.')),h('button',{class:'btn pri',onclick:()=>{rnD.auto=false;rnD.mode='hand';rnD.pick=new Set();render()}},'Start one by hand'))
+    :h('div',{class:'panel stack startcard'},h('h2',{},'Start a night by hand'),h('div',{class:'row'},h('input',{type:'date','aria-label':'Date',value:rnD.date,onchange:e=>{rnD.touched=true;rnD.date=e.target.value}}),sel(raidNames(),rnD.raid,v=>{rnD.touched=true;rnD.raid=v},{'aria-label':'Raid'})),
       h('div',{class:'f'},h('label',{},'Paste sign-ups (optional)'),h('textarea',{rows:3,'aria-label':'Paste sign-ups',style:{width:'100%',fontFamily:'inherit'},placeholder:'Any text with the names in it: the Raidify sign-up list or the Discord post. Roster names are picked out.',oninput:e=>{rnD.paste=e.target.value},onpaste:e=>setTimeout(()=>{rnD.paste=e.target.value;rnD.pick=new Set(findSignups(rnD.paste).map(p=>p.id));render()},30),onchange:e=>{rnD.paste=e.target.value;rnD.pick=new Set(findSignups(rnD.paste).map(p=>p.id));render()}},rnD.paste||'')),
       rnPickList(),h('div',{class:'row'},go));
-  return[h('h1',{},'Raid night'),h('p',{class:'lead'},'Start the night, then tick bosses and hand out loot from one screen.'),main,
-    h('div',{class:'panel'},h('h2',{},'Other options'),h('div',{class:'row'},others.map(use),rnD.mode!=='hand'&&rnD.mode!=='wait'?h('button',{class:'btn',onclick:()=>{rnD.mode='hand';rnD.rf=null;rnD.pick=new Set();rnD.date=rd;render()}},'Start by hand'):null,
+  return[h('h1',{},'Raid night'),h('p',{class:'lead'},'Start the night, then tick bosses and hand out loot from one screen.'),live?h('div',{class:'note',style:{display:'flex',gap:'10px',alignItems:'center',justifyContent:'space-between'}},h('span',{},h('b',{},live.raid),' is already running tonight.'),h('button',{class:'btn pri',onclick:()=>{rnId=live.id;rnStart=false;session=null;openBoss=null;rnTab='loot';render()}},'Back to tonight’s raid')):null,main,
+    h('div',{class:'panel'},h('h2',{},'Other options'),h('div',{class:'row'},others.map(use),rnD.mode!=='hand'&&rnD.mode!=='wait'&&rnD.mode!=='load'?h('button',{class:'btn',onclick:()=>{rnD.auto=false;rnD.mode='hand';rnD.rf=null;rnD.pick=new Set();rnD.date=rd;render()}},'Start by hand'):null,
       practice?null:h('button',{class:'btn',onclick:startPractice},'Practice (nothing is saved)')),
-      ns.length?h('div',{class:'row',style:{marginTop:'10px'}},h('span',{class:'muted small'},'Open an earlier night:'),sel([['','—'],...ns.map(n=>[n.id,fmt(n.date)+' · '+n.raid])],'',v=>{if(v){rnId=v;rnStart=false;session=null;openBoss=null;rnTab='loot';render()}},{'aria-label':'Open an earlier night'})):null)]}
+      ns.length?h('div',{class:'row',style:{marginTop:'10px'}},h('span',{class:'muted small'},'Open an earlier night:'),doSel([['','—'],...ns.map(n=>[n.id,fmt(n.date)+' · '+n.raid])],v=>{rnId=v;rnStart=false;session=null;openBoss=null;rnTab='loot';render()},{'aria-label':'Open an earlier night'})):null)]}
 
 V.raidnight=()=>{if(!canWrite)return viewOnly();const c=cfg();const ns=nights();
   if(rnId&&!D.nights[rnId])rnId='';
@@ -880,15 +896,15 @@ V.raidnight=()=>{if(!canWrite)return viewOnly();const c=cfg();const ns=nights();
   if(!session||session.nightId!==n.id){session=newSession();session.nightId=n.id;session.raid=n.raid}
   if(!n.gear&&recentNight(n)&&!autoSnapped.has(n.id)){autoSnapped.add(n.id);setTimeout(()=>snapGear(n,true).catch(()=>{}),300)}
   const l=loots().filter(x=>x.nightId===n.id).sort((a,b)=>(b.at||0)-(a.at||0));const kl=killsOf(n);
-  const hs=hereSet(n);const here=Object.values(n.attendance||{}).filter(v=>c.attended.includes(v)).length;const carry=active().filter(p=>pen(p)&&(!hs||hs.has(p.id))).length;const ck=clockOf(n);
+  const hs=hereSet(n);const here=hs?hs.size:0;const carry=active().filter(p=>pen(p)&&(!hs||hs.has(p.id))).length;const ck=clockOf(n);
   const tab=(k,t,num)=>h('button',{type:'button',role:'tab','aria-selected':rnTab===k?'true':'false',class:rnTab===k?'on':'',onclick:()=>{rnTab=k;render();if(scrollY>200)window.scrollTo(0,0)}},t,num?h('span',{class:'cnt'},String(num)):null);
   const old=n.date<raidDay();
   return[h('div',{class:'rhead'},h('div',{style:{flex:1,minWidth:0}},h('h1',{style:{marginBottom:'2px'}},'Raid night'),h('div',{class:'muted'},n.raid+' · '+fmt(n.date,true).replace(/, \d{4}$/,'')+(kl.of?' · '+kl.n+' of '+kl.of+' bosses':'')+(kl.wipes?' · '+kl.wipes+' wipe'+(kl.wipes===1?'':'s'):''))),
       h('div',{class:'row'},!old&&!ck.st?h('button',{class:'btn',title:'Press at the first pull. Boss kills are timed from here.',onclick:()=>tx('Raid clock started ('+fmt(n.date)+')',()=>W('update','nights/'+n.id,{startedAt:Date.now()}))},'⏱ ',h('span',{class:'hl'},'Start clock'),h('span',{class:'om'},'Clock')):ck.st&&!old?h('span',{class:'pill acc',style:{fontSize:'14px',padding:'6px 12px'},title:'Raid clock, started '+hmT(ck.st)},'⏱ ',h('span',{id:'rclock','data-st':ck.st},dur(Date.now()-ck.st))):null,
         h('details',{class:'menu'},h('summary',{class:'btn'},'More'),h('div',{class:'menu-b'},
           h('a',{href:'#plan',onclick:()=>{rp.src='n:'+n.id}},'Raid plan'),h('a',{href:'#sheet',onclick:()=>{rp.src='n:'+n.id}},'Raid sheet'),h('a',{href:'#assign'},'Assignments'),
-          h('button',{onclick:()=>{rnId='';rnStart=true;rnD.mode='';rnD.date=raidDay();render()}},'Start another night'),practice?null:h('button',{onclick:startPractice},'Practice (nothing is saved)'),
-          h('div',{class:'f',style:{padding:'8px 10px'}},h('label',{},'Open an earlier night'),sel(ns.map(x=>[x.id,fmt(x.date)+' · '+x.raid]),n.id,v=>{rnId=v;session=null;openBoss=null;rnTab='loot';render()},{'aria-label':'Raid night'})))))),
+          h('button',{onclick:()=>{rnId='';rnStart=true;rnD.mode='';rnD.touched=false;rnD.pick=null;rnD.rf=null;rnD.date=raidDay();render()}},'Start another night'),practice?null:h('button',{onclick:startPractice},'Practice (nothing is saved)'),
+          h('div',{class:'f',style:{padding:'8px 10px'}},h('label',{},'Open an earlier night'),sel(ns.map(x=>[x.id,fmt(x.date)+' · '+x.raid]),n.id,v=>{rnId=v;session=null;openBoss=null;rnTab='loot';document.querySelectorAll('details.menu[open]').forEach(d=>d.open=false);render()},{'aria-label':'Raid night'})))))),
     old?h('div',{class:'note warn'},'This is an earlier raid ('+fmt(n.date,true)+'). Anything you change or hand out here is saved to that night.'):null,
     onTableBanner(n),
     h('div',{class:'rtabs',role:'tablist','aria-label':'Raid night'},tab('loot','Loot',l.length),tab('here','Who’s here',here),tab('pens','−'+c.penaltyAmount+'s',carry),tab('recap','Recap')),
@@ -904,7 +920,8 @@ const specOf=x=>x==='Feral (Bear)'?'Feral Tank':x==='Feral (Cat)'?'Feral':(x||''
 const hm=t=>{if(!t)return'';const[H,M]=t.split(':').map(Number);return(H%12||12)+':'+String(M).padStart(2,'0')+(H<12?' AM':' PM')};
 const ago=t=>{if(!t)return'never';const m=Math.round((Date.now()-t)/60000);return m<2?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString([],{month:'short',day:'numeric'})};
 const upcomingSignups=()=>{const now=Date.now();const rd=raidDay();return Object.values(D.signups||{}).filter(x=>{if(!x.date)return false;if(x.date>=rd)return true;const st=Date.parse(x.date+'T'+(/^\d{2}:\d{2}$/.test(x.time||'')?x.time:'20:00')+':00');return st+6*3600e3>now}).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))};
-async function addFromSignup(e){const ex=matchEntry(e);if(ex)return ex.id;const id=uid('p');const mx=Math.max(0,...players().map(x=>+x.order||0));const spec=specOf(e.spec);const lid=spec==='Feral Tank'?'og-druid-feral-tank':'ts-'+slug(e.cls||'')+'-'+slug(spec);
+const playerId=nm=>{const k=normName(nm).replace(/ /g,'');const id='px'+k;return k.length<3||D.players[id]?uid('p'):id};
+async function addFromSignup(e){const ex=matchEntry(e);if(ex)return ex.id;const id=playerId(e.name);const mx=Math.max(0,...players().map(x=>+x.order||0));const spec=specOf(e.spec);const lid=spec==='Feral Tank'?'og-druid-feral-tank':'ts-'+slug(e.cls||'')+'-'+slug(spec);
   await tx('Added raider '+e.name+' from a Raidify sign-up',()=>W('set','players/'+id,{name:e.name,cls:e.cls||'',role:e.role||'',spec,bisList:D.bislists[lid]?lid:'',rank:rankByGuild(e.name)||rankFromEntry(e),notes:'Added from a Raidify sign-up',active:true,pending:[],order:mx+1}));return id}
 
 
@@ -929,9 +946,12 @@ function dropBox(n){const res=h('div',{class:'dropres',hidden:true,role:'listbox
   inp.addEventListener('input',draw);inp.addEventListener('keydown',e=>{const f=res.querySelector('button');if(e.key==='Enter'&&f&&!res.hidden){e.preventDefault();f.click()}else if(e.key==='Escape'){inp.value='';res.hidden=true}else if(e.key==='ArrowDown'&&f&&!res.hidden){e.preventDefault();f.focus()}});
   res.addEventListener('keydown',e=>{const bs=[...res.querySelectorAll('button')];const k=bs.indexOf(document.activeElement);if(e.key==='ArrowDown'){e.preventDefault();(bs[k+1]||bs[k]).focus()}else if(e.key==='ArrowUp'){e.preventDefault();(bs[k-1]||inp).focus()}else if(e.key==='Escape'){res.hidden=true;inp.focus()}});
   return h('div',{class:'dropbox'},inp,res)}
+// quick taps on Wipes add up, then save once
+const wipeQ={};
+function bumpWipe(n,b,d,save){const k=n.id+b;const q=wipeQ[k]||(wipeQ[k]={v:+((D.nights[n.id].kills||{})[b]||{}).wipes||0});q.v=Math.max(0,q.v+d);document.querySelectorAll('[data-wq]').forEach(e=>{if(e.dataset.wq===k)e.textContent=String(q.v)});clearTimeout(q.t);q.t=setTimeout(async()=>{const v=q.v;try{await save(b,{wipes:v})}finally{if(wipeQ[k]===q&&q.v===v)delete wipeQ[k]}},450)}
 function bossLootPanel(n,tonight){const k=n.kills||{};const bs=[...bossList(n.raid),TRASH];const hs=hereSet(n);const inR=id=>!hs||hs.has(id);
   if(openBoss===null)openBoss=bossList(n.raid).find(b=>!(k[b]&&k[b].killed))||'';
-  const save=(b,patch)=>tx(b+(patch.killed!==undefined?(patch.killed?' killed':' not killed'):': '+patch.wipes+' wipes')+' ('+fmt(n.date)+')',()=>W('update','nights/'+n.id,{kills:{[b]:Object.assign({killed:false,wipes:0},clean((D.nights[n.id].kills||{})[b]||{}),killT((D.nights[n.id].kills||{})[b],patch.killed&&!recentNight(n)?Object.assign({killedAt:null},patch):patch))}}));
+  const save=(b,patch)=>tx(b+(patch.killed!==undefined?(patch.killed?' killed':' not killed'):': '+patch.wipes+' wipes')+' ('+fmt(n.date)+')',()=>W('update','nights/'+n.id,{kills:{[b]:killT((D.nights[n.id].kills||{})[b],patch.killed&&!recentNight(n)?Object.assign({killedAt:null},patch):patch)}}));
   const itemRow=(b,{i,need,won})=>{const pl=plannedFor(n.raid,n.date,i);const sr=srFor(n,i);return h('div',{class:'lrow'+(won.length?' done':'')},h('div',{class:'lmain'},h('div',{},itemEl(i),h('span',{class:'muted small',style:{marginLeft:'8px'}},(i.kind||i.slot||'').replace(/ · ilvl \d+/,''))),
       won.length?h('div',{class:'small',style:{color:'var(--ok)',fontWeight:600}},'✓ ',won.map((x,j)=>[j?', ':'',plain(P(x.playerId))])):needLine(need),
       i.prio?h('div',{class:'small'},h('b',{},'Order: '),i.prio):null,pl&&P(pl)?h('div',{class:'small',style:{color:'var(--accent)'}},'Planned for ',plain(P(pl))):null,sr.length?h('div',{class:'small',style:{color:'var(--warn)'}},'Soft-reserved: '+sr.map(x=>x.name).join(', ')):null),
@@ -940,11 +960,11 @@ function bossLootPanel(n,tonight){const k=n.kills||{};const bs=[...bossList(n.ra
     bs.map(b=>{const e=k[b]||{};const isT=b===TRASH;const items=Object.values(D.items).filter(i=>i.raid===n.raid&&(isT?(!i.boss||i.boss===TRASH||!bossList(n.raid).includes(i.boss)):i.boss===b)).map(i=>{const nd=itemNeeds(i);return{i,need:{bis:nd.bis.filter(x=>inR(x.p.id)),wish:nd.wish.filter(w=>inR(w.playerId))},won:tonight.filter(x=>same(x.item,i))}});
       items.sort((a,x)=>(x.need.bis.length+x.need.wish.length)-(a.need.bis.length+a.need.wish.length)||a.i.name.localeCompare(x.i.name));
       const needers=new Set(items.flatMap(x=>[...x.need.bis.map(y=>y.p.id),...x.need.wish.map(w=>w.playerId)]));const open=openBoss===b;const got=items.filter(x=>x.won.length).length;
-      const top=items.filter(x=>x.need.bis.length||x.need.wish.length||x.won.length||x.i.prio||srFor(n,x.i).length),rest=items.filter(x=>!top.includes(x));const rk=n.id+b;const showRest=openRest.has(rk)||!top.length;const w=+e.wipes||0;
+      const top=items.filter(x=>x.need.bis.length||x.need.wish.length||x.won.length||x.i.prio||srFor(n,x.i).length),rest=items.filter(x=>!top.includes(x));const rk=n.id+b;const showRest=openRest.has(rk)||!top.length;const w=wipeQ[n.id+b]?wipeQ[n.id+b].v:+e.wipes||0;
       return h('div',{class:'boss'+(open?' open':'')+(e.killed?' dead':'')},
         h('div',{class:'bhead'},isT?h('span',{class:'kbtn ph'}):h('button',{type:'button',class:'kbtn'+(e.killed?' on':''),'aria-pressed':e.killed?'true':'false','aria-label':b+' killed',title:e.killed?'Killed. Press to undo.':'Press when it dies',onclick:async()=>{const kill=!e.killed;if(kill)openBoss=b;await save(b,{killed:kill})}},'✓'),
           h('button',{type:'button',class:'bname','aria-expanded':open?'true':'false',onclick:()=>{openBoss=open?'':b;render()}},h('span',{class:'bn'},isT?'Trash and other drops':b),h('span',{class:'muted small'},[e.killed?'Down'+(e.killedAt?' '+hmT(e.killedAt):''):'',w?w+' wipe'+(w===1?'':'s'):'',got?got+' handed out':needers.size?needers.size+' raider'+(needers.size===1?' needs':'s need')+' something':''].filter(Boolean).join(' · ')),h('span',{class:'chev','aria-hidden':'true'},open?'▾':'▸'))),
-        open?h('div',{class:'bbody'},isT?null:h('div',{class:'row',style:{margin:'2px 0 8px'}},e.killed?null:h('button',{class:'btn sm pri',onclick:()=>save(b,{killed:true})},'Boss is down'),h('span',{class:'small muted',style:{marginLeft:e.killed?0:'8px'}},'Wipes'),h('button',{class:'btn sm','aria-label':'One less wipe on '+b,disabled:!w,onclick:()=>save(b,{wipes:Math.max(0,w-1)})},'−'),h('b',{style:{minWidth:'16px',textAlign:'center'}},String(w)),h('button',{class:'btn sm','aria-label':'One more wipe on '+b,onclick:()=>save(b,{wipes:w+1})},'+')),
+        open?h('div',{class:'bbody'},isT?null:h('div',{class:'row',style:{margin:'2px 0 8px'}},e.killed?null:h('button',{class:'btn sm pri',onclick:()=>save(b,{killed:true})},'Boss is down'),h('span',{class:'small muted',style:{marginLeft:e.killed?0:'8px'}},'Wipes'),h('button',{class:'btn sm','aria-label':'One less wipe on '+b,onclick:()=>bumpWipe(n,b,-1,save)},'−'),h('b',{style:{minWidth:'16px',textAlign:'center'},'data-wq':n.id+b},String(w)),h('button',{class:'btn sm','aria-label':'One more wipe on '+b,onclick:()=>bumpWipe(n,b,1,save)},'+')),
           isT||e.killed?null:asLine(n.raid,b),
           top.map(x=>itemRow(b,x)),rest.length?(showRest?[top.length?h('button',{class:'btn sm lnk',onclick:()=>{openRest.delete(rk);render()}},'Hide the '+rest.length+' nobody here needs'):null,rest.map(x=>itemRow(b,x))]:h('button',{class:'btn sm lnk',onclick:()=>{openRest.add(rk);render()}},'Show '+rest.length+' more that nobody here needs')):null,
           items.length?null:h('p',{class:'muted small'},'No known loot yet. Type the drop in the box at the top and it’s added when you award it.')):null)}))}
@@ -953,14 +973,14 @@ function bossLootPanel(n,tonight){const k=n.kills||{};const bs=[...bossList(n.ra
 function openSheet(n,it,boss){const cont=session&&session.nightId===n.id&&session.item&&same(session.item,it)&&(session.boss||'')===(boss||'');
   if(!cont){session=newSession();const tier=cfg().lootTypes.includes('Tier')&&(/^Corrupted \w+ of the /.test(it.name)||bisFor(it).some(x=>{const r=bisOf(x.p).rows.find(y=>y.slot===x.slot);return r&&r.e.token&&!same(r.e.item,it)}));
     Object.assign(session,{nightId:n.id,raid:n.raid,boss:boss||'',item:{id:it.id||null,name:it.name,quality:it.quality??null},type:tier?'Tier':cfg().lootTypes[0],manual:false,all:false})}
-  session.sheet=true;session.sy=0;session.focus=true;try{if(!(history.state&&history.state.sheet))history.pushState({sheet:1},'')}catch(e){}render()}
+  session.sheet=true;session.opened=Date.now();session.sy=0;session.focus=true;try{if(!(history.state&&history.state.sheet))history.pushState({sheet:1},'')}catch(e){}render()}
 // the phone's Back button closes the panel instead of leaving the raid
 function dropState(){try{if(history.state&&history.state.sheet)history.back()}catch(e){}}
-function hideSheet(){if(!session||!session.sheet)return;session.sheet=false;const n=D.nights[session.nightId];const d=n&&session.item&&D.votes[voteId(n,session.item)];if(d)tableHide=d.id+(d.at||0);render()}
+function hideSheet(){if(!session||!session.sheet)return;session.sheet=false;markOpen.last='';const n=D.nights[session.nightId];if(n&&session.item)tableHide[voteId(n,session.item)]=Date.now()+3000;render()}
 function closeSheet(){hideSheet();dropState()}
 window.addEventListener('popstate',()=>hideSheet());
 function rollMatch(name,pool){const k=normName(name);if(!k)return[];const ex=pool.filter(p=>namesOf(p).includes(k));if(ex.length)return ex;const st=pool.filter(p=>normName(p.name).startsWith(k));if(st.length)return st;const wd=pool.filter(p=>normName(p.name).split(' ').some(w=>w.startsWith(k)));return wd.length?wd:pool.filter(p=>normName(p.name).includes(k))}
-const parseRolls=t=>String(t||'').split(/[\n,;]+/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(.*?\D)[\s:]*?(\d{1,3})(?:\s*\(\d+\s*-\s*\d+\))?\s*$/);return m?{name:m[1].replace(/\brolls?\b/i,'').replace(/[:=\s]+$/,'').trim(),roll:+m[2]}:{name:l,roll:null}});
+const parseRolls=t=>String(t||'').split(/[\n,;]+/).map(l=>l.trim()).filter(Boolean).map(l=>{const r=l.match(/^(\d{1,3})\s+(\D+)$/);if(r)return{name:r[2].trim(),roll:+r[1]};const m=l.match(/^(.*?\D)[\s:]*?(\d{1,3})(?:\s*\(\d+\s*-\s*\d+\))?\s*$/);return m?{name:m[1].replace(/\brolls?\b/i,'').replace(/[:=\s]+$/,'').trim(),roll:+m[2]}:{name:l,roll:null}});
 function handSheet(n){const s=session,c=cfg(),amt=+c.penaltyAmount||0;const it=s.item;const cat=catOf(it)||{};const hs=hereSet(n);const pool=active().filter(p=>!hs||hs.has(p.id));markOpen(n,it);
   const vs=voteState(n,it);const plan=plannedFor(n.raid,n.date,it);const extra=[...Object.keys(vs.c),plan,s.winner].filter(id=>id&&pool.some(p=>p.id===id));
   const cand=councilList(it,n,extra).filter(x=>pool.includes(x.p));const others=pool.filter(p=>!cand.some(x=>x.p.id===p.id)).sort((a,b)=>a.name.localeCompare(b.name));
@@ -970,7 +990,7 @@ function handSheet(n){const s=session,c=cfg(),amt=+c.penaltyAmount||0;const it=s
   const setRoll=(id,v)=>{if(v===''||v==null)delete s.rolls[id];else s.rolls[id]=String(Math.max(1,Math.min(100,Math.round(+v)||0)));if(!s.manual){const t=topOf();s.winner=t.ids.length===1?t.ids[0]:''}sync()};
   const choose=id=>{if(s.winner===id&&s.manual){s.winner='';s.manual=false;const t=topOf();if(t.ids.length===1&&t.ids[0]!==id)s.winner=t.ids[0]}else{s.winner=id;s.manual=true}sync()};
   const nextIn=el=>{const a=[...sheet.querySelectorAll('.crow:not([hidden]) .rollin')];const x=a[a.indexOf(el)+1];if(x){x.focus();x.select()}else el.blur()};
-  const row=(p,cc,idx)=>{const roll=h('input',{type:'number',inputmode:'numeric',min:1,max:100,class:'rollin','aria-label':'Roll for '+p.name,value:s.rolls[p.id]??'',placeholder:'Roll',oninput:e=>{if(e.target.value===''||(+e.target.value>=1&&+e.target.value<=100))setRoll(p.id,e.target.value)},onchange:e=>{if(e.target.value!==''&&e.target.value!==s.rolls[p.id])e.target.value=s.rolls[p.id]??''},onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();nextIn(e.target)}}});
+  const row=(p,cc,idx)=>{const roll=h('input',{type:'number',inputmode:'numeric',min:1,max:100,class:'rollin','aria-label':'Roll for '+p.name,value:s.rolls[p.id]??'',placeholder:'Roll',oninput:e=>{const v=e.target.value;const good=v===''||(+v>=1&&+v<=100);e.target.classList.toggle('badv',!good);setRoll(p.id,good?v:'');msg.replaceChildren(good?'':h('span',{style:{color:'var(--pen)'}},'Rolls go from 1 to 100.'))},onchange:e=>{if(e.target.classList.contains('badv')){e.target.value='';e.target.classList.remove('badv')}},onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();if(!e.target.classList.contains('badv'))nextIn(e.target);else{e.target.value='';e.target.classList.remove('badv')}}}});
     const out=h('span',{class:'rres'});const pick=h('button',{type:'button',class:'btn pickb',onclick:()=>choose(p.id)},'Pick');const u=cc&&cc.u,w=cc?cc.w:waitInfo(p,n),st=cc?cc.s:null;const nv=vs.c[p.id]||0;
     const pills=cc?[plan===p.id?h('span',{class:'pill acc'},'Planned'):null,sr.some(x=>namesOf(p).includes(normName(x.name)))?h('span',{class:'pill late'},'Soft-reserved'):null,cc.need==='bis'?h('span',{class:'pill ok'},'BiS'+(u.slot?' · '+u.slot:'')):null,cc.wish?h('span',{class:'pill acc'},'★ '+(cc.wish.priority||'Wishlist')):null,u.already?h('span',{class:'pill'},'Already has it'):null]:[];
     const facts=[u&&!u.already&&u.worn.length?['Replaces ',u.worn.map((x,j)=>[j?' or ':'',x.item.name])]:null,u&&u.bisAfter!=null?'BiS '+(u.bisNow??0)+'% → '+u.bisAfter+'%':null,w.tonight.length?h('b',{},'Won '+w.tonight.length+' tonight'):w.last?(w.since?w.since+' raid'+(w.since===1?'':'s')+' since last item':'Got an item last raid'):'No items yet',st&&st.pct!=null?st.pct+'% attendance':null,w.benched?'Benched '+w.benched+' of last '+w.recentN:null].filter(Boolean);
@@ -1024,7 +1044,7 @@ async function addPugs(n0,list){const n=D.nights[n0.id]||n0;const L=lineupOf(n);
   await tx('Added '+list.map(x=>x.name).join(', ')+' to the raid ('+fmt(n.date)+')',async()=>{
     for(const x of list){const ex=players().find(p=>normName(p.name)===normName(x.name));let id;
       if(ex){id=ex.id;if(ex.active===false)await W('update','players/'+id,{active:true})}
-      else{id=uid('p');order++;await W('set','players/'+id,{name:x.name,cls:x.cls,role:x.role||'',spec:'',notes:'Added as a pug on '+fmt(n.date),active:true,pending:[],order,rank:'Pug',armory:{slug:x.name.toLowerCase().replace(/\s+/g,'-'),region:'us'}})}
+      else{id=playerId(x.name);order++;await W('set','players/'+id,{name:x.name,cls:x.cls,role:x.role||'',spec:'',notes:'Added as a pug on '+fmt(n.date),active:true,pending:[],order,rank:'Pug',armory:{slug:x.name.toLowerCase().replace(/\s+/g,'-'),region:'us'}})}
       if(ids&&!ids.includes(id))ids.push(id);if(!(n.attendance||{})[id])att[id]='present';names.push(ex?ex.name:x.name+' (new pug)')}
     await W('update','nights/'+n.id,Object.assign({attendance:att},ids?{lineup:ids}:{}))});
   return names}
@@ -1048,22 +1068,22 @@ function pugDialog(n){const st={name:'',cls:'',role:'',many:'',added:[]};const e
     err,done);setTimeout(()=>nameIn.focus(),30)}
 
 function rnAttPanel(n){const a=n.attendance||{};const L=lineupOf(n);const LAB={present:'Here',late:'Late',bench:'Bench',absent:'Absent'};
-  const row=p=>{const st=a[p.id]||'';return h('div',{class:'arow'},h('div',{class:'an'},pname(p),p.role?h('span',{class:'role'},p.role):null,rankPill(p)),h('div',{class:'seg att',role:'group','aria-label':p.name},Object.keys(LAB).map(x=>h('button',{type:'button',class:st===x?x:'','aria-pressed':st===x?'true':'false',onclick:()=>setAtt(n,p.id,st===x?'':x)},LAB[x]))),
+  const row=p=>{const st=a[p.id]||'';return h('div',{class:'arow'},h('div',{class:'an'},pname(p),p.role?h('span',{class:'role'},p.role):null,rankPill(p)),h('div',{class:'seg att',role:'group','aria-label':p.name},Object.keys(LAB).map(x=>h('button',{type:'button',class:st===x?x:'','aria-pressed':st===x?'true':'false',onclick:()=>{const now=(D.nights[n.id].attendance||{})[p.id]||'';if(now!==x)setAtt(n,p.id,x);else if(!L)setAtt(n,p.id,'')}},LAB[x]))),
     L?h('button',{type:'button',class:'btn sm xb','aria-label':'Take '+p.name+' out of tonight',title:'Take '+p.name+' out of tonight (doesn’t count as absent)',onclick:()=>setLineup(n,L.filter(x=>x!==p.id),p.name+' taken out of the lineup')},'✕'):null)};
   const az=(x,y)=>x.name.localeCompare(y.name);const ps=L?L.map(P).filter(Boolean).sort(az):active().slice().sort(az);const others=L?players().filter(p=>p.active!==false&&!L.includes(p.id)).sort(az):[];
   const rf=L&&n.raidify&&D.signups[n.raidify.raidId];const joins=rf&&(rf.fetchedAt||0)>(n.raidify.at||0)?rf.entries.filter(e=>e.status==='in'&&!(matchEntry(e)&&L.includes(matchEntry(e).id))):[];
   const came=Object.keys(a).filter(k=>cfg().attended.includes(a[k])&&P(k));const unmarked=ps.some(p=>!a[p.id]);
-  return h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Who’s here'),h('div',{class:'row'},h('button',{class:'btn pri',onclick:()=>pugDialog(n)},'+ Add a pug'),others.length?sel([['','+ Add from the roster'],...others.map(p=>[p.id,p.name])],'',v=>{if(v)setLineup(n,[...L,v],(P(v)||{}).name+' added to the lineup',v)},{'aria-label':'Add someone from the roster'}):null,unmarked?h('button',{class:'btn',onclick:()=>allPresent(n)},'Mark the rest here'):null)),
+  return h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Who’s here'),h('div',{class:'row'},h('button',{class:'btn pri',onclick:()=>pugDialog(n)},'+ Add a pug'),others.length?doSel([['','+ Add from the roster'],...others.map(p=>[p.id,p.name])],v=>setLineup(n,[...L,v],(P(v)||{}).name+' added to the lineup',v),{'aria-label':'Add someone from the roster'}):null,unmarked?h('button',{class:'btn',onclick:()=>allPresent(n)},'Mark the rest here'):null)),
     joins.length?h('div',{class:'note'},h('div',{},h('b',{},'New on Raidify since you started: '),joins.map(e=>e.name).join(', ')),
-      h('div',{class:'row',style:{marginTop:'6px'}},h('button',{class:'btn sm pri',onclick:async()=>{const ids=[...L];for(const e of joins){const id=await addFromSignup(e);if(!ids.includes(id))ids.push(id)}const at={};ids.forEach(id=>{if(!(n.attendance||{})[id])at[id]='present'});await tx('Added '+joins.length+' late sign-up'+(joins.length===1?'':'s')+' ('+fmt(n.date)+')',()=>W('update','nights/'+n.id,{lineup:ids,attendance:at,raidify:{at:rf.fetchedAt}}))}},'Add them'),h('button',{class:'btn sm',onclick:()=>W('update','nights/'+n.id,{raidify:{at:rf.fetchedAt}})},'Ignore'))):null,
+      h('div',{class:'row',style:{marginTop:'6px'}},h('button',{class:'btn sm pri',onclick:async()=>{const ids=[...L];for(const e of joins){const id=await addFromSignup(e);if((P(id)||{}).active===false)await W('update','players/'+id,{active:true});if(!ids.includes(id))ids.push(id)}const at={};ids.forEach(id=>{if(!(n.attendance||{})[id])at[id]='present'});await tx('Added '+joins.length+' late sign-up'+(joins.length===1?'':'s')+' ('+fmt(n.date)+')',()=>W('update','nights/'+n.id,{lineup:ids,attendance:at,raidify:{at:rf.fetchedAt}}))}},'Add them'),h('button',{class:'btn sm',onclick:()=>W('update','nights/'+n.id,{raidify:{at:rf.fetchedAt}})},'Ignore'))):null,
     h('p',{class:'muted small',style:{margin:'6px 0'}},L?ps.length+' in tonight’s raid. Everyone starts as Here, so only change the exceptions. Bench and Absent are left out of loot.':['This night has no sign-up list, so it shows the whole roster. ',h('a',{href:'#',onclick:e=>{e.preventDefault();setLineup(n,came,'Lineup set from attendance')}},'Use only the '+came.length+' marked')]),
     ps.map(row))}
 async function setLineup(n,ids,label,markPresent){const cur=n.attendance||{};const a={};Object.keys(cur).forEach(k=>{if(!ids.includes(k))a[k]=''});if(markPresent&&!cur[markPresent])a[markPresent]='present';await tx(label+' ('+fmt(n.date)+')',()=>W('update','nights/'+n.id,{lineup:ids,attendance:a}))}
 function gearSnapRow(n){const g=n.gear;const rec=recentNight(n);
   return h('div',{style:{marginTop:'10px',paddingTop:'10px',borderTop:'1px solid var(--line)'}},h('div',{class:'row spread'},h('b',{class:'small'},'Gear snapshot'),g&&rec?h('button',{class:'btn sm',onclick:()=>snapGear(n),title:'Replace tonight’s snapshot with what everyone wears right now'},'Save again'):null),
     h('p',{class:'muted small',style:{margin:'4px 0 0'}},g?'Saved '+new Date(g.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' for '+Object.keys(g.players||{}).length+' players. It’s kept with this raid in Raid history and never changes when gear updates later.':rec?'Saving what everyone is wearing…':'No gear was saved for this raid.'))}
-function rnLootPanel(l){return h('div',{class:'panel'},h('h2',{},'Handed out ('+l.length+')'),l.length?l.map(x=>{const e=logFor(x.id);return h('div',{class:'row spread',style:{padding:'8px 0',borderBottom:'1px solid var(--line)',flexWrap:'nowrap'}},
-    h('div',{},itemEl(x.item),h('div',{class:'small'},'→ ',plain(P(x.playerId)),x.penaltyGiven?h('span',{class:'mpen'},'−'+x.penaltyGiven):null,x.at?h('span',{class:'muted'},' · '+hmT(x.at)):null)),e&&!e.undone?h('button',{class:'btn sm','aria-label':'Undo '+x.item.name+' to '+((P(x.playerId)||{}).name||''),onclick:()=>undoEntry(e)},'Undo'):null)}):h('p',{class:'muted',style:{margin:0}},'Nothing yet. Awards show here, and you can undo any of them.'))}
+function rnLootPanel(l){return h('div',{class:'panel'},h('h2',{},'Handed out ('+l.length+')'),l.length?l.map(x=>{return h('div',{class:'row spread',style:{padding:'8px 0',borderBottom:'1px solid var(--line)',flexWrap:'nowrap'}},
+    h('div',{},itemEl(x.item),h('div',{class:'small'},'→ ',plain(P(x.playerId)),x.penaltyGiven?h('span',{class:'mpen'},'−'+x.penaltyGiven):null,x.at?h('span',{class:'muted'},' · '+hmT(x.at)):null)),h('button',{class:'btn sm','aria-label':'Take back '+x.item.name+' from '+((P(x.playerId)||{}).name||''),onclick:()=>takeBack(x)},'Undo'))}):h('p',{class:'muted',style:{margin:0}},'Nothing yet. Awards show here, and you can undo any of them.'))}
 // ---- Change log
 V.changes=()=>{if(!canWrite)return viewOnly();const es=Object.values(D.log).sort((a,b)=>(b.at||0)-(a.at||0));
   const when=t=>new Date(t).toLocaleString(undefined,{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
@@ -1097,8 +1117,7 @@ function editLoot(l){const d=clean(l);const body=()=>[h('div',{class:'row spread
       if(moving){await setPending(from,(from.pending||[]).filter(x=>x.lootId!==id));await logPen(from.id,-pe.amount,'Moved to '+to.name+': '+d.item.name);
         const nl=stacks()?(to.pending||[]).concat([Object.assign({},pe)]):[Object.assign({},pe)];await setPending(to,nl);await logPen(to.id,pe.amount,'Moved from '+from.name+': '+d.item.name)}});
     closeModal();toast(moving?'Saved: the −'+pe.amount+' moved to '+to.name:'Saved')}},'Save changes')];modal(body())}
-async function delLoot(l){const p=P(l.playerId);if(!await ask('Delete this entry?',`${l.item.name} → ${p?p.name:'player'} (${fmt(l.date)}).`,'Delete'))return;await tx('Deleted loot: '+l.item.name+' → '+(p?p.name:'?'),async()=>{await W('delete','loot/'+l.id);if(p&&(p.pending||[]).some(x=>x.lootId===l.id)){await setPending(p,p.pending.filter(x=>x.lootId!==l.id));await logPen(p.id,-(l.penaltyGiven||0),'Removed with deleted entry: '+l.item.name)}});toast('Deleted')}
-
+const delLoot=l=>takeBack(l);
 // ---- Attendance
 V.attendance=()=>{const ns=nights();const c=cfg();let nd=raidDay(),nr=c.defaultRaid||raidNames()[0]||'';
   const cycle=(n,pid)=>{const nx=ATT[(ATT.indexOf((n.attendance||{})[pid]||'')+1)%ATT.length];return setAtt(n,pid,nx)};
@@ -1107,7 +1126,8 @@ V.attendance=()=>{const ns=nights();const c=cfg();let nd=raidDay(),nr=c.defaultR
       ns.length?h('div',{class:'scroll'},h('table',{class:'att'},h('thead',{},h('tr',{},h('th',{},'Player'),h('th',{class:'n'},'Attended'),ns.map(n=>h('th',{class:'c'},fmt(n.date),h('br'),h('span',{class:'muted'},n.raid),canWrite?[h('br'),h('a',{href:'#','aria-label':'Mark everyone present on '+fmt(n.date),onclick:e=>{e.preventDefault();allPresent(n)}},'all P'),' ',h('a',{href:'#',title:'Delete night',onclick:async e=>{e.preventDefault();const k=loots().filter(l=>l.nightId===n.id).length;if(await ask('Delete this raid night?',fmt(n.date,true)+' · '+n.raid+(k?` — its ${k} loot entr${k===1?'y stays':'ies stay'} in the log.`:''),'Delete'))await W('delete','nights/'+n.id)}},'✕')]:null)))),
         h('tbody',{},players().filter(p=>p.active!==false||ns.some(n=>(n.attendance||{})[p.id])).map(p=>{const s=stats(p);return h('tr',{},h('td',{},pname(p)),h('td',{class:'n'},s.pct==null?'—':s.pct+'% ',h('span',{class:'muted small'},'('+s.att+'/'+s.marked+')')),ns.map(n=>{const st=(n.attendance||{})[p.id]||'';const L=lineupOf(n);if(L&&!L.includes(p.id)&&!st)return h('td',{class:'c',title:'Didn’t sign up: doesn’t count'},h('span',{class:'muted'},'·'));return h('td',{class:'c'},canWrite?h('button',{class:st,title:st||'not marked',onclick:()=>cycle(n,p.id)},ATTL[st]):(st?h('span',{class:'pill '+st},ATTL[st]):h('span',{class:'muted'},'—')))}))}))))
       :h('div',{class:'empty'},'No raid nights yet.'))]};
-async function addNight(date,raid,lineup,rf){const id=uid('n');const doc={date,raid,notes:'',attendance:{},at:Date.now(),by:me||null};if(rf)doc.raidify=rf;if(lineup){doc.lineup=lineup;lineup.forEach(x=>doc.attendance[x]='present')}await tx(lineup?'Started '+fmt(date)+' with '+lineup.length+' raiders':'Added raid night '+fmt(date),()=>W('set','nights/'+id,doc));return id}
+const nightId=(date,raid)=>{const id='n'+String(date).replace(/\D/g,'')+slug(raid).replace(/[^a-z0-9]/g,'');const x=D.nights[id];return x&&(x.date!==date||x.raid!==raid)?uid('n'):id};
+async function addNight(date,raid,lineup,rf){const id=nightId(date,raid);const doc={date,raid,notes:'',attendance:{},at:Date.now(),by:me||null};if(rf)doc.raidify=rf;if(lineup){doc.lineup=lineup;lineup.forEach(x=>doc.attendance[x]='present')}await tx(lineup?'Started '+fmt(date)+' with '+lineup.length+' raiders':'Added raid night '+fmt(date),()=>W('set','nights/'+id,doc));return id}
 
 async function setAtt(n,pid,st){const p=P(pid);await tx((p?p.name:'Player')+': '+(st||'not marked')+' on '+fmt(n.date),()=>W('update','nights/'+n.id,{attendance:{[pid]:st||''}}))}
 async function allPresent(n){const cur=n.attendance||{};const a={};(lineupOf(n)?lineupOf(n).map(P):active()).forEach(p=>{if(p&&!cur[p.id])a[p.id]='present'});if(!Object.keys(a).length)return toast('Everyone is already marked');await tx('Marked everyone present on '+fmt(n.date),()=>W('update','nights/'+n.id,{attendance:a}))}
@@ -1158,9 +1178,12 @@ function linkItem(it){modal(h('div',{class:'row spread'},h('h2',{style:{margin:0
 
 // ---- Hand out loot (officers)
 function newSession(){const t=nights().find(n=>n.date===raidDay());return{item:null,raid:(t&&t.raid)||cfg().defaultRaid||raidNames()[0]||'',boss:'',nightId:t?t.id:'',rolls:{},rolling:{},winner:'',type:cfg().lootTypes[0],note:'',give:null}}
-V.handout=()=>{if(!canWrite)return viewOnly();const go=n=>{rnId=n.id;rnStart=false;session=null;openBoss=null;rnTab='loot';if(view!=='raidnight')location.hash='raidnight';else render()};const ns=nights();return[h('h1',{},'Hand out loot'),h('p',{class:'lead'},'Loot is handed out from the raid night it dropped in. Pick the night, then type what dropped.'),h('div',{class:'panel'},ns.length?ns.slice(0,12).map(n=>h('div',{class:'row spread',style:{padding:'8px 0',borderBottom:'1px solid var(--line)'}},h('span',{},h('b',{},n.raid),h('span',{class:'muted'},' · '+fmt(n.date,true))),h('button',{class:'btn'+(n.date===raidDay()?' pri':''),onclick:()=>go(n)},'Open'))):h('p',{class:'muted'},'No raid nights yet.'),h('p',{class:'muted small',style:{marginBottom:0}},'No night for it? On ',h('a',{href:'#raidnight',onclick:()=>{rnId='';rnStart=true;rnD.mode='hand';rnD.rf=null}},'Raid night'),', start one by hand with that date.'))]};
+V.handout=()=>{if(!canWrite)return viewOnly();const go=n=>{rnId=n.id;rnStart=false;session=null;openBoss=null;rnTab='loot';if(view!=='raidnight')location.hash='raidnight';else render()};const ns=nights();return[h('h1',{},'Hand out loot'),h('p',{class:'lead'},'Loot is handed out from the raid night it dropped in. Pick the night, then type what dropped.'),h('div',{class:'panel'},ns.length?ns.slice(0,12).map(n=>h('div',{class:'row spread',style:{padding:'8px 0',borderBottom:'1px solid var(--line)'}},h('span',{},h('b',{},n.raid),h('span',{class:'muted'},' · '+fmt(n.date,true))),h('button',{class:'btn'+(n.date===raidDay()?' pri':''),onclick:()=>go(n)},'Open'))):h('p',{class:'muted'},'No raid nights yet.'),h('p',{class:'muted small',style:{marginBottom:0}},'No night for it? On ',h('a',{href:'#raidnight',onclick:()=>{rnId='';rnStart=true;rnD.auto=false;rnD.mode='hand';rnD.rf=null;rnD.pick=new Set()}},'Raid night'),', start one by hand with that date.'))]};
 
-async function award(give){const s=session,c=cfg(),amt=+c.penaltyAmount||0,win=P(s.winner);const id=uid('l');let snap=null;try{snap=councilSnap(win,s.item,D.nights[s.nightId])}catch(e){}
+async function award(give){const s=session,c=cfg(),amt=+c.penaltyAmount||0,win=P(s.winner);if(!s.lid||s.lid.w!==win.id)s.lid={id:uid('l'),w:win.id};const id=s.lid.id;const n0=D.nights[s.nightId];
+  if(n0){try{const g=await db.doc('votes/'+voteId(n0,s.item)).get();const last=g.exists&&(g.data()||{}).last;if(last&&last.id&&last.id!==id&&(!D.loot[last.id]&&Math.abs(Date.now()-(+last.at||0))<6e5||(+last.at||0)>(s.opened||0))&&!await ask('Already given out',s.item.name+' was just given to '+last.to+' by another officer. Award another only if a second one dropped.','Award another'))return}catch(e){}
+    await vdoc(n0,s.item,{last:{id,to:win.name,at:Date.now()}})}
+  let snap=null;try{snap=councilSnap(win,s.item,D.nights[s.nightId])}catch(e){}
   try{await tx('Gave '+s.item.name+' to '+win.name,async()=>{
     const rolled=active().filter(p=>s.rolls[p.id]!==undefined&&s.rolls[p.id]!==''&&!isNaN(+s.rolls[p.id]));
     const rolls=rolled.map(p=>{const pe=pen(p);return{p:p.id,roll:+s.rolls[p.id],pen:pe,adj:+s.rolls[p.id]-pe}});
@@ -1168,12 +1191,12 @@ async function award(give){const s=session,c=cfg(),amt=+c.penaltyAmount||0,win=P
     await W('set','loot/'+id,{date:n?n.date:raidDay(),nightId:s.nightId||null,raid:s.raid,boss:s.boss,item:{id:k.id,name:k.name,quality:k.quality},playerId:win.id,type:s.type,roll:s.rolls[win.id]!==undefined&&s.rolls[win.id]!==''?+s.rolls[win.id]:null,rolls,penaltyGiven:give?amt:0,note:s.note,council:snap,at:Date.now(),by:me||null});
     if(!keepPen())for(const p of rolled)await usePending(P(p.id),'Used on roll for '+k.name);
     const winRolled=rolled.some(p=>p.id===win.id);
-    if(give)await addPending(P(win.id),amt,id,'Won '+k.name,(!keepPen()&&winRolled)?[]:null);
+    if(give&&!(P(win.id).pending||[]).some(x=>x.lootId===id))await addPending(P(win.id),amt,id,'Won '+k.name,(!keepPen()&&winRolled)?[]:null);
     if(['Main spec','Tier'].includes(s.type)){const r=bisOf(win).rows.find(x=>bisHit(x.e,k));const gk=r&&r.e.token&&!same(r.e.item,k)?r.e.item:k;const ck=catOf(k);const sl=r?r.slot:(ck&&SLOTS.includes(ck.slot)?ck.slot:null);
       if(sl)await W('update','players/'+win.id,{gear:{[sl]:{item:{id:gk.id||null,name:gk.name,quality:gk.quality??null},at:Date.now(),lootId:id,src:'loot',enchant:null}}})}
-    toast(k.name+' → '+win.name+(give?(keepPen()?` (now −${pen(P(win.id))})`:` (−${amt} next roll)`):''),false,{label:'Undo',fn:()=>{const e=logFor(id);if(e)undoEntry(e);else toast('Undo it under Handed out or on the Change log')}})},{lootId:id});
-    try{const dn=D.nights[s.nightId];if(dn&&s.sheet&&s.boss&&bossList(dn.raid).includes(s.boss)&&!((dn.kills||{})[s.boss]||{}).killed)await tx(s.boss+' killed ('+fmt(dn.date)+')',()=>W('update','nights/'+dn.id,{kills:{[s.boss]:Object.assign({killed:false,wipes:0},clean((dn.kills||{})[s.boss]||{}),killT((dn.kills||{})[s.boss],recentNight(dn)?{killed:true}:{killed:true,killedAt:null}))}}))}catch(e){}
-    try{const nn=D.nights[s.nightId];if(nn&&s.item)vdoc(nn,s.item,{open:false})}catch(e){}
+    toast(k.name+' → '+win.name+(give?(keepPen()?` (now −${pen(P(win.id))})`:` (−${amt} next roll)`):''),false,{label:'Undo',fn:()=>{if(D.loot[id])takeBack(D.loot[id])}})},{lootId:id});
+    try{const dn=D.nights[s.nightId];if(dn&&s.sheet&&s.boss&&bossList(dn.raid).includes(s.boss)&&!((dn.kills||{})[s.boss]||{}).killed)await tx(s.boss+' killed ('+fmt(dn.date)+')',()=>W('update','nights/'+dn.id,{kills:{[s.boss]:killT((dn.kills||{})[s.boss],recentNight(dn)?{killed:true}:{killed:true,killedAt:null})}}))}catch(e){}
+    try{const nn=D.nights[s.nightId];if(nn&&s.item)vdoc(nn,s.item,{open:false,v:Object.fromEntries(Object.keys((D.votes[voteId(nn,s.item)]||{}).v||{}).map(k=>[k,'']))})}catch(e){}
     const keep={raid:s.raid,boss:s.boss,nightId:s.nightId};session=Object.assign(newSession(),keep);render()}
   catch(e){render()}}
 
@@ -1223,7 +1246,7 @@ function penBoard(n){const hs=hereSet(n);const amt=cfg().penaltyAmount;
   const here=active().filter(p=>pen(p)&&(!hs||hs.has(p.id))).sort((a,b)=>pen(b)-pen(a)||a.name.localeCompare(b.name));const away=active().filter(p=>pen(p)&&hs&&!hs.has(p.id));
   const why=p=>(p.pending||[]).map(x=>(x.reason||'').replace(/^Won /,'')+(x.date?' ('+fmt(x.date)+')':'')).join(', ');const pool=active().filter(p=>!hs||hs.has(p.id)).sort((a,b)=>a.name.localeCompare(b.name));
   const row=p=>h('div',{class:'row',style:{padding:'8px 0',borderBottom:'1px solid var(--line)',flexWrap:'nowrap'}},h('span',{class:'pill pen',style:{minWidth:'48px',textAlign:'center',fontSize:'14px'}},'−'+pen(p)),h('div',{style:{flex:1,minWidth:0}},pname(p),h('div',{class:'muted small'},why(p))),h('button',{class:'btn sm','aria-label':'Clear the penalty for '+p.name,onclick:async()=>{if(await ask('Clear −'+pen(p)+' for '+p.name+'?','You can undo this from the Change log.','Clear'))usePending(p,'Cleared by an officer')}},'Clear'));
-  return h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Penalties tonight'),sel([['','+ Add −'+amt+' by hand'],...pool.map(p=>[p.id,p.name])],'',v=>{if(v)addPending(P(v),amt,null,'Added by an officer')},{'aria-label':'Add a penalty by hand'})),
+  return h('div',{class:'panel'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Penalties tonight'),doSel([['','+ Add −'+amt+' by hand'],...pool.map(p=>[p.id,p.name])],v=>addPending(P(v),amt,null,'Added by an officer'),{'aria-label':'Add a penalty by hand'})),
     h('p',{class:'muted small',style:{margin:'6px 0'}},keepPen()?'Every item won adds −'+amt+' to that raider’s rolls until an officer clears it. The hand-out screen already takes it off their rolls.':'A −'+amt+' comes off the player’s next /roll and is then used up.'),
     here.length?here.map(row):h('p',{class:'muted'},'Nobody here has a penalty.'),
     away.length?h('p',{class:'muted small',style:{marginTop:'10px'}},'Not here tonight: ',away.map((p,i)=>[i?', ':'',plain(p),' −'+pen(p)])):null,
@@ -1413,14 +1436,14 @@ function lootPlanPanel(C){const ids=C.people.filter(x=>x.p).map(x=>x.id);const r
 // ---- live officer votes
 const voter=()=>{if(me)return me;try{let v=localStorage.getItem('dam-voter');if(!v){v=uid('v');localStorage.setItem('dam-voter',v)}return v}catch(e){return'anon'}};
 const voteId=(n,it)=>n.id+'__'+ikey(catOf(it)||it);
-async function vdoc(n,it,patch){if(!db||!canWrite)return;const id=voteId(n,it);try{if(D.votes[id])await db.doc('votes/'+id).update(patch);else await db.doc('votes/'+id).set(Object.assign({nightId:n.id,item:{id:it.id||null,name:it.name,quality:it.quality??null},v:{},open:true,at:Date.now()},patch))}catch(e){}}
+async function vdoc(n,it,patch){if(!db||!canWrite)return;const id=voteId(n,it);try{try{await db.doc('votes/'+id).update(patch)}catch(e){if(!e||e.code!=='not_found')throw e;await db.doc('votes/'+id).set(Object.assign({nightId:n.id,item:{id:it.id||null,name:it.name,quality:it.quality??null},v:{},open:true,at:Date.now()},patch))}}catch(e){}}
 function voteState(n,it){const d=n&&it?D.votes[voteId(n,it)]:null;const v=(d&&d.v)||{};const c={};Object.values(v).forEach(p=>{if(p)c[p]=(c[p]||0)+1});const top=Math.max(0,...Object.values(c));return{c,mine:v[voter()]||'',total:Object.values(c).reduce((a,b)=>a+b,0),top}}
 async function castVote(n,it,pid){const s=voteState(n,it);await vdoc(n,it,{v:{[voter()]:s.mine===pid?'':pid},open:true,at:Date.now()})}
 function markOpen(n,it){const id=voteId(n,it);if(markOpen.last===id)return;const prev=markOpen.last;markOpen.last=id;const pd=prev&&D.votes[prev];if(pd&&pd.open)db.doc('votes/'+prev).update({open:false}).catch(()=>{});vdoc(n,it,{open:true,at:Date.now()})}
-function onTable(n,s){const mineK=s&&s.item?voteId(n,s.item):'';return Object.values(D.votes).filter(d=>d.nightId===n.id&&d.open&&Date.now()-(d.at||0)<45*60000&&d.id!==mineK&&!loots().some(l=>l.nightId===n.id&&same(l.item,d.item)))}
-function onTableBanner(n){const L=onTable(n,session&&session.sheet?session:null).filter(d=>tableHide!==d.id+(d.at||0));if(!L.length)return null;
+function onTable(n,s){const mineK=s&&s.item?voteId(n,s.item):'';return Object.values(D.votes).filter(d=>d.nightId===n.id&&d.open&&Date.now()-(d.at||0)<45*60000&&d.id!==mineK&&!loots().some(l=>l.nightId===n.id&&same(l.item,d.item)&&(+l.at||0)>=(+d.at||0)))}
+function onTableBanner(n){const L=onTable(n,session&&session.sheet?session:null).filter(d=>!(tableHide[d.id]>=(d.at||0)));if(!L.length)return null;
   return h('div',{class:'note'},L.map(d=>{const vs=voteState(n,d.item);return h('div',{class:'row spread',style:{flexWrap:'nowrap'}},h('span',{},'On the council table: ',itemEl(d.item),h('span',{class:'muted small'},' · '+vs.total+' vote'+(vs.total===1?'':'s')+(vs.mine?' · you voted':''))),
-    h('span',{class:'row',style:{flex:'none',flexWrap:'nowrap'}},h('button',{class:'btn sm pri',onclick:()=>{const k=catOf(d.item);openSheet(n,d.item,k&&k.boss||'')}},'Open and vote'),h('button',{class:'btn sm','aria-label':'Hide this',title:'Hide this',onclick:()=>{tableHide=d.id+(d.at||0);render()}},'✕')))}))}
+    h('span',{class:'row',style:{flex:'none',flexWrap:'nowrap'}},h('button',{class:'btn sm pri',onclick:()=>{const k=catOf(d.item);openSheet(n,d.item,k&&k.boss||'')}},'Open and vote'),h('button',{class:'btn sm','aria-label':'Hide this',title:'Hide this',onclick:()=>{tableHide[d.id]=Math.max(Date.now(),d.at||0);render()}},'✕')))}))}
 
 // ---- raid clock
 const killT=(e,p)=>p.killed===true&&!(e&&e.killedAt)?Object.assign({killedAt:Date.now()},p):p.killed===false?Object.assign({killedAt:null},p):p;
@@ -1686,14 +1709,14 @@ function asRW(r,b){const rows=asRows(r,b).filter(x=>x.pids&&x.pids.length);const
 async function copyTxt(t,ok){try{await navigator.clipboard.writeText(t);toast(ok||'Copied')}catch(e){modal(h('div',{class:'row spread'},h('h2',{style:{margin:0}},'Copy this'),h('button',{class:'btn sm',onclick:closeModal},'Close')),h('textarea',{rows:Math.min(16,t.split('\n').length+1),readonly:true,style:{width:'100%'}},t))}}
 function asLine(r,b){const rows=asRows(r,b).filter(x=>x.pids&&x.pids.length);if(!rows.length&&!(asDoc(r,b)||{}).notes)return null;
   return h('div',{class:'small',style:{margin:'6px 0',padding:'6px 10px',borderRadius:'8px',background:'var(--panel2)'}},h('b',{},'Assignments: '),rows.map((x,i)=>[i?h('span',{class:'muted'},' · '):null,h('span',{class:'muted'},x.label+' '),asNames(x.pids).join(', ')]),
-    canWrite&&rows.length?h('button',{class:'btn sm',style:{marginLeft:'8px',minHeight:0,padding:'1px 8px'},onclick:()=>copyTxt(asRW(r,b),'Raid warning copied: paste it in game')},'Copy /rw'):null,h('a',{href:'#assign',class:'small',style:{marginLeft:'8px'},onclick:()=>{asD.raid=r;asD.boss=b}},'Open'))}
-V.assign=()=>{const raids=raidNames();if(!raids.includes(asD.raid)){const t=nights().find(n=>n.date>=raidDay());asD.raid=t&&raids.includes(t.raid)?t.raid:(upcomingSignups()[0]&&raids.includes(upcomingSignups()[0].instance)?upcomingSignups()[0].instance:cfg().defaultRaid||raids[0])}
+    canWrite&&rows.length?h('button',{class:'btn sm',style:{marginLeft:'8px',minHeight:0,padding:'1px 8px'},onclick:()=>copyTxt(asRW(r,b),'Raid warning copied: paste it in game')},'Copy /rw'):null,h('a',{href:'#assign',class:'small',style:{marginLeft:'8px'},onclick:()=>{asD.auto=false;asD.raid=r;asD.boss=b}},'Open'))}
+V.assign=()=>{const raids=raidNames();if(!raids.includes(asD.raid)||asD.auto){asD.auto=true;const t=nights().find(n=>n.date>=raidDay());asD.raid=t&&raids.includes(t.raid)?t.raid:(upcomingSignups()[0]&&raids.includes(upcomingSignups()[0].instance)?upcomingSignups()[0].instance:cfg().defaultRaid||raids[0])}
   const r=asD.raid;const bs=bossList(r);if(!bs.includes(asD.boss))asD.boss=bs[0]||'';const b=asD.boss;
   const head=[h('h1',{},'Boss assignments'),h('p',{class:'lead'},'Who tanks, heals and interrupts on each boss, plus the plan. '+(canWrite?'Copy it to Discord or as a raid warning to paste in game.':'Set by the officers.'))];
   if(!b)return[...head,h('div',{class:'panel empty'},'No bosses set for this raid yet.')];
   const rows=asRows(r,b);const d=asDoc(r,b)||{};const pp=asPeople(r);
   const setRows=L=>saveAs(r,b,{rows:L});
-  return[...head,h('div',{class:'row',style:{marginBottom:'12px'}},sel(raids,r,v=>{asD.raid=v;asD.boss='';render()},{'aria-label':'Raid'}),canWrite?h('button',{class:'btn',onclick:()=>copyTxt('**'+r+': assignments**\n\n'+bs.filter(x=>asFilled(r,x)).map(x=>asText(r,x)).join('\n\n'),'All assignments copied for Discord')},'Copy whole raid for Discord'):null),
+  return[...head,h('div',{class:'row',style:{marginBottom:'12px'}},sel(raids,r,v=>{asD.auto=false;asD.raid=v;asD.boss='';render()},{'aria-label':'Raid'}),canWrite?h('button',{class:'btn',onclick:()=>copyTxt('**'+r+': assignments**\n\n'+bs.filter(x=>asFilled(r,x)).map(x=>asText(r,x)).join('\n\n'),'All assignments copied for Discord')},'Copy whole raid for Discord'):null),
     h('div',{class:'grid gm',style:{gridTemplateColumns:innerWidth>760?'minmax(200px,260px) 1fr':'1fr'}},
       innerWidth<=760?h('div',{class:'f'},h('label',{},'Boss'),sel(bs.map(x=>[x,(asFilled(r,x)?'● ':'○ ')+x]),b,v=>{asD.boss=v;render()},{'aria-label':'Boss'})):h('div',{class:'panel',style:{padding:'8px'}},bs.map(x=>h('button',{class:'btn sm',style:{display:'flex',width:'100%',justifyContent:'space-between',border:0,margin:'2px 0',fontWeight:x===b?700:500,background:x===b?'var(--accent-bg)':''},onclick:()=>{asD.boss=x;render()}},x,asFilled(r,x)?h('span',{style:{color:'var(--ok)'}},'●'):h('span',{class:'muted'},'○')))),
       h('div',{class:'panel stack'},h('div',{class:'row spread'},h('h2',{style:{margin:0}},b),canWrite?h('div',{class:'row'},h('button',{class:'btn sm',onclick:()=>copyTxt(asText(r,b),'Copied for Discord')},'Copy for Discord'),h('button',{class:'btn sm pri',onclick:()=>{const t=asRW(r,b);if(!t)return toast('Assign someone first',true);copyTxt(t,'Raid warning copied: paste it in game')}},'Copy /rw')):null),
@@ -2230,6 +2253,7 @@ function drawHeader(){const c=cfg();$('#gname').textContent=c.guild;$('#gsub').t
     h('div',{class:'gs',id:'navgs',style:{display:''}},groups.filter(g=>g[1].length).map(([gl,ks],i)=>h('div',{class:'g '+(i?'sub':'prim')+(i&&navOpen===gl?' open':''),role:'group','aria-label':gl},h('span',{class:'gl'},gl),i?h('button',{type:'button',class:'gb'+(ks.includes(view)?' on':''),'aria-expanded':navOpen===gl?'true':'false',onclick:e=>{e.stopPropagation();navOpen=navOpen===gl?'':gl;drawHeader();const b=[...$('#nav').querySelectorAll('.gb')].find(x=>x.textContent.startsWith(gl));if(b)b.focus()}},gl+(ks.includes('wishlist')&&nReq?' ('+nReq+')':'')+' ▾'):null,h('div',{class:'gd'},ks.map(link))))))}
 const NAVO=[['Main',['overview','raidnight','plan','loot','bis','roster']],['Raid',['assign','sheet','week','me']],['Loot',['wishlist','gear','items','addon','handout']],['Guild',['history','attendance','insights','members']],['More',['changes','setup','oguide','help']]];
 const NAVR=[['Main',['overview','me','assign','week','bis','loot']],['More',['wishlist','gear','items','history','attendance','help']]];
+(()=>{const vv=window.visualViewport;if(!vv)return;const st=document.documentElement.style;const f=()=>{const kb=vv.scale<1.02&&window.innerHeight-vv.height>120;if(kb){st.setProperty('--vh',vv.height+'px');st.setProperty('--vt',vv.offsetTop+'px')}else{st.removeProperty('--vh');st.removeProperty('--vt')}};vv.addEventListener('resize',f);vv.addEventListener('scroll',f)})();
 let navOpen='';document.addEventListener('click',e=>{if(navOpen&&!e.target.closest('#nav .g.open .gd')){navOpen='';drawHeader()}document.querySelectorAll('details.menu[open]').forEach(d=>{if(!d.contains(e.target)||e.target.closest('.menu-b a,.menu-b button'))d.open=false})});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(navOpen){navOpen='';drawHeader()}document.querySelectorAll('details.menu[open]').forEach(d=>d.open=false)}});
 let pendingRender=false;
@@ -2243,8 +2267,12 @@ function render0(){if(window.__gate)return;fixSignupNames();if(!okView(view))vie
   const kids=[practiceBar(),...[out].flat(Infinity)].filter(Boolean);$('#main').replaceChildren(...kids);pendingRender=false;
   const sh=$('.sheet');document.body.classList.toggle('noscroll',!!sh);$('header').inert=!!sh;if(sh)kids.forEach(k=>{if(k!==sh&&k.nodeType===1)k.inert=true});
   if(keep){const el=[...$('#main').querySelectorAll(keep.g)].find(x=>!x.closest('[inert]')&&(keep.l?x.getAttribute('aria-label')===keep.l:x.textContent===keep.t));if(el)el.focus({preventScroll:true})}}
-function soon(){if(editing()||$('#dlg').open){pendingRender=true;return}clearTimeout(soon.t);soon.t=setTimeout(render,30)}
-document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRender&&!editing()&&!$('#dlg').open)render()},50));
+let ptrAt=0;const holding=()=>editing()||$('#dlg').open||(ptrAt&&Date.now()-ptrAt<3000)||!!document.querySelector('details.menu[open]');
+const flush=()=>{if(pendingRender&&!holding())render()};
+function soon(){clearTimeout(soon.t);if(holding()){pendingRender=true;return}soon.t=setTimeout(()=>{if(holding()){pendingRender=true;return}render()},30)}
+document.addEventListener('pointerdown',()=>{ptrAt=Date.now()},true);['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>{ptrAt=0;setTimeout(flush,90)},true));
+document.addEventListener('toggle',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('menu')&&!e.target.open)setTimeout(flush,60)},true);
+document.addEventListener('focusout',()=>setTimeout(flush,50));
 $('#dlg').addEventListener('close',()=>{if(pendingRender)render()});
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(okView(v)&&v!==view){view=v;render();window.scrollTo(0,0)}});
 
@@ -2267,7 +2295,7 @@ function listen(col,key){db.collection(col).onSnapshot(snap=>{const m={};snap.do
   if(canWrite)db.collection('onotes').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>{const v=Object.assign({},d.data());v.id=d.id;m[d.id]=v});D.onotes=m;soon()},e=>{});
   if(canWrite)db.collection('wishreq').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>{const v=Object.assign({},d.data());v.id=d.id;m[d.id]=v});D.wishreq=m;soon()},e=>{});
   if(me)db.doc('wishreq/'+me).onSnapshot(sn=>{D.myreq=sn.exists?Object.assign({},sn.data()):null;D.myreqLoaded=true;soon()},e=>{D.myreqLoaded=true;soon()});else D.myreqLoaded=true;
-  db.collection('signups').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>{const v=Object.assign({},d.data());v.id=d.id;m[d.id]=v});D.signups=m;soon()},e=>{});
+  db.collection('signups').onSnapshot(snap=>{const m={};snap.docs.forEach(d=>{const v=Object.assign({},d.data());v.id=d.id;m[d.id]=v});D.signups=m;D.signupsIn=true;soon()},e=>{D.signupsIn=true;soon()});setTimeout(()=>{if(!D.signupsIn){D.signupsIn=true;soon()}},12000);
   db.doc('meta/raidify').onSnapshot(s=>{D.raidify=s.exists?Object.assign({},s.data()):null;soon()},e=>{});
   db.doc('meta/config').onSnapshot(s=>{D.cfg=s.exists?Object.assign({},s.data()):null;if(!s.metadata.fromCache){loaded.add('cfg');if(loaded.size>=NEED){clearTimeout(loadTimer);stale=false}}soon()},e=>toast('Lost the connection to the records. Reload the page.',true));
   [['players','players'],['nights','nights'],['loot','loot'],['items','items'],['wishlist','wishlist'],['plog','plog'],['bislists','bislists']].forEach(([c,k])=>listen(c,k));
