@@ -193,18 +193,22 @@ function stats(p){const ss=seasonStart();const all=loots().filter(x=>x.playerId=
 const received=w=>loots().some(l=>l.playerId===w.playerId&&same(l.item,w.item));
 
 function pname(p,role,nid){if(!p)return h('span',{class:'muted'},'(removed player)');return h('span',{},h('a',{class:'pn',href:'#player-'+p.id+(nid?'~'+nid:''),title:nid?'Gear at this raid':null,style:{color:CLASS_COLORS[p.cls]||'inherit',textDecoration:'none'},onclick:e=>e.stopPropagation()},p.name),role&&p.role?h('span',{class:'role'},p.role):null)}
+// Tier pieces: the raid drops a Corrupted token (e.token) that is turned in for e.item. A crafted piece can share the tier piece's name, so those also compare item numbers.
+const bisHit=(e,it)=>!!e&&!!it&&(same(e.item,it)&&!(e.token&&it.id&&e.item.id&&String(it.id)!==String(e.item.id))||!!e.token&&same({name:e.token},it));
+const wearsBis=(w,e)=>!!w&&same(w,e.item)&&!(e.token&&w.id&&e.item.id&&String(w.id)!==String(e.item.id));
+const dropOf=e=>e&&e.token?(k=>({id:k&&k.id||null,name:e.token,quality:k&&k.quality!=null?k.quality:4}))(catOf({name:e.token})):e.item;
 const PAIR={'Ring 1':'Ring 2','Ring 2':'Ring 1','Trinket 1':'Trinket 2','Trinket 2':'Trinket 1'};
 function bisOf(p){if(RMEMO&&p&&RMEMO.bis.has(p))return RMEMO.bis.get(p);const r=bisOf0(p);if(RMEMO&&p)RMEMO.bis.set(p,r);return r}
 function bisOf0(p){const L=D.bislists[p.bisList];const ov=p.bis||{};const hv=p.bisHave||{};const G=p.gear||{};const L2=loots();const rows=[];
   const worn=sl=>{const g=sl&&G[sl];return g&&g.item&&g.item.name?g.item:null};
   SLOTS.forEach(sl=>{const o=ov[sl]&&ov[sl].item?ov[sl]:null;const t=L&&L.slots&&L.slots[sl]&&L.slots[sl].item?L.slots[sl]:null;const e=o||t;if(!e)return;
-    const w=worn(sl),pw=worn(PAIR[sl]);const got=L2.find(l=>l.playerId===p.id&&same(l.item,e.item));let have,pre,known;
-    if(w||same(pw,e.item)){have=same(w,e.item)||same(pw,e.item);pre=!have&&!!e.pre&&(same(w,{name:e.pre})||same(pw,{name:e.pre}));known=true}
+    const w=worn(sl),pw=worn(PAIR[sl]);const got=L2.find(l=>l.playerId===p.id&&bisHit(e,l.item));let have,pre,known;
+    if(w||wearsBis(pw,e)){have=wearsBis(w,e)||wearsBis(pw,e);pre=!have&&(!!e.pre&&(same(w,{name:e.pre})||same(pw,{name:e.pre}))||!!e.token&&same(w,e.item));known=true}
     else{have=hv[sl]===true||(o&&o.status==='have')||!!got;pre=!have&&hv[sl]==='pre';known=have||pre}
     rows.push({slot:sl,e,own:!!o,got,have,pre,known,worn:w,shown:w||(have?e.item:pre?{name:e.pre}:null)})});
   const have=rows.filter(r=>r.have).length,pre=rows.filter(r=>r.pre).length,unk=rows.filter(r=>!r.known).length;return{rows,have,pre,unk,set:rows.length,pct:rows.length?Math.round(100*have/rows.length):null,list:L||null}}
 const SHORT={'Head':'Hd','Neck':'Nk','Shoulder':'Sh','Back':'Bk','Chest':'Ch','Wrist':'Wr','Hands':'Ha','Waist':'Wa','Legs':'Lg','Feet':'Ft','Ring 1':'R1','Ring 2':'R2','Trinket 1':'T1','Trinket 2':'T2','Main hand':'MH','Off hand':'OH','Ranged / relic':'Rg'};
-function srcNote(e){return[e.pre||e.score?h('div',{class:'muted small'},e.pre?'Upgrade over '+e.pre:'Raid upgrade',e.score?(e.scoreVs?' · timesaver.gg scores it '+e.score+'% of '+e.scoreVs:' ('+e.score+'% of its score)'):''):null,e.later&&e.later.name?h('div',{class:'muted small',title:'Not counted: this raid isn’t a 10-player raid'},'Later: '+e.later.name+' ('+[e.later.raid,e.later.boss].filter(Boolean).join(' · ')+(e.later.score?', '+e.later.score+'%':'')+')'):null]}
+function srcNote(e){return[e.token?h('div',{class:'muted small'},'Token: '+e.token):null,e.pre||e.score?h('div',{class:'muted small'},e.pre?'Upgrade over '+e.pre:'Raid upgrade',e.score?(e.scoreVs?' · timesaver.gg scores it '+e.score+'% of '+e.scoreVs:' ('+e.score+'% of its score)'):''):null,e.later&&e.later.name?h('div',{class:'muted small',title:'Not counted: this raid isn’t a 10-player raid'},'Later: '+e.later.name+' ('+[e.later.raid,e.later.boss].filter(Boolean).join(' · ')+(e.later.score?', '+e.later.score+'%':'')+')'):null]}
 // ---- enchants. Picks per spec: timesaver.gg WoW Forever enchants tool (data checked 12 Dec 2026) for back, chest, wrist, hands, feet, weapon and off hand;
 // rankedboost.com WoW Forever enchants for necklace, head and legs, and the feral tank list. Officers can change any slot per list on the BiS lists tab.
 const ENCH_SLOTS=['Head','Neck','Shoulder','Back','Chest','Wrist','Hands','Legs','Feet','Main hand','Off hand','Ranged / relic'];
@@ -302,7 +306,7 @@ function enchPanel(p,other){const en=enchOf(p);const rows=en.rows.filter(r=>r.re
 function enchText(C){const L=['**Enchants for '+C.raid+', '+fmt(C.date,true)+'**','From each raider’s BiS list. Check the page for the exact enchant.',''];let any=false;
   C.people.filter(x=>x.p).forEach(x=>{const en=enchOf(x.p);const bad=en.none.concat(en.weak);if(!bad.length)return;any=true;L.push('• '+x.p.name+': '+bad.map(r=>(ESLOT[r.slot]||r.slot)+' ('+enLabel(r.rec.now)+(r.st==='none'?'':', has '+r.cur)+')').join(', '))});
   if(!any)L.push('Everyone checked has their enchants. 🎉');return L.join('\n')}
-function bisFor(it){if(!it)return[];const k=ikey(it);const out=[];players().forEach(p=>{if(p.active===false)return;bisOf(p).rows.forEach(r=>{if(!r.have&&same(r.e.item,it))out.push({p,slot:r.slot})})});return out}
+function bisFor(it){if(!it)return[];const k=ikey(it);const out=[];players().forEach(p=>{if(p.active===false)return;bisOf(p).rows.forEach(r=>{if(!r.have&&bisHit(r.e,it))out.push({p,slot:r.slot})})});return out}
 const keysDone=p=>cfg().keys.filter(k=>(p.keys||{})[k.id]||autoKey(p,k.id)).length;
 const bossList=r=>bosses(r).filter(b=>b!==TRASH);
 const killsOf=n=>{const k=n.kills||{};const bs=bossList(n.raid);return{n:bs.filter(b=>k[b]&&k[b].killed).length,of:bs.length,wipes:Object.values(k).reduce((a,x)=>a+(+x.wipes||0),0)}};
@@ -664,7 +668,7 @@ function missingPanel(p,b){const miss=b.rows.filter(r=>!r.have);if(!b.set)return
     miss.length?h('p',{class:'muted small',style:{marginTop:'-6px'}},'Grouped by where it comes from.'+(b.unk?' '+b.unk+' slot'+(b.unk===1?' is':'s are')+' not checked yet, so they show here until someone marks what’s worn.':'')):h('p',{class:'muted'},'Every slot on their list is BiS.'),
     Object.entries(groups).map(([g,rs])=>h('div',{style:{marginBottom:'10px'}},h('div',{class:'small',style:{fontWeight:700,marginBottom:'3px'}},g),
       rs.map(r=>h('div',{style:{padding:'4px 0 4px 10px',borderLeft:'2px solid var(--line)'}},h('div',{},h('span',{class:'muted small'},r.slot+' '),itemEl(r.e.item)),
-        h('div',{class:'muted small'},flat.includes(r.e.raid||'')&&r.e.boss?r.e.boss+' · ':'',r.pre?'Wearing the pre-raid pick ('+r.e.pre+')':r.worn?'Wearing '+r.worn.name:'Not checked'))))))}
+        h('div',{class:'muted small'},r.e.token?r.e.token+' · ':'',flat.includes(r.e.raid||'')&&r.e.boss?r.e.boss+' · ':'',r.pre?'Wearing the pre-raid pick ('+r.e.pre+')':r.worn?'Wearing '+r.worn.name:'Not checked'))))))}
 function progressPanel(p,b){const ss=snapsOf(p.id);if(!ss.length&&!b.set)return null;
   const rows=ss.map((x,i)=>({label:[h('a',{href:'#player-'+p.id+'~'+x.n.id,title:'What they wore that night'},fmt(x.n.date)),h('div',{class:'muted small'},x.n.raid)],pct:x.s.pct,have:x.s.have,set:x.s.set,diff:gearDiff(i?ss[i-1].s:null,x.s),first:!i}));
   if(b.set){const now=gearSnap(p);const last=ss.length?ss[ss.length-1].s:null;rows.push({label:h('b',{},'Now'),pct:now.pct,have:now.have,set:now.set,diff:last?gearDiff(last,now):[],first:!last,now:true})}
@@ -691,7 +695,7 @@ V.bis=()=>{const ls=lists();if(bisSel&&!D.bislists[bisSel])bisSel='';if(!bisSel&
         h('div',{class:'scroll'},h('table',{class:'stack'},h('thead',{},h('tr',{},['Slot','Item','Enchant','Comes from',canWrite?'':null].filter(x=>x!==null).map(t=>h('th',{},t)))),
           h('tbody',{},SLOTS.map(slot=>{const e=(L.slots||{})[slot];if(!e&&!canWrite)return null;const er=ENCH_SLOTS.includes(slot)?enchRecL(L,slot,null):null;return h('tr',{},h('td',{class:'muted small'},slot),h('td',{},e?itemEl(e.item):h('span',{class:'muted'},'—')),
             h('td',{},ENCH_SLOTS.includes(slot)?[er?enRecLine(er):h('span',{class:'muted small'},'—'),canWrite?h('button',{class:'btn sm',style:{marginTop:'3px'},'aria-label':'Change the '+slot+' enchant for '+L.name,onclick:()=>enchDialog(L,slot)},er?'Change':'Set'):null]:h('span',{class:'muted small',title:'This slot can’t be enchanted'},'—')),h('td',{class:'small muted'},e?[[e.raid,e.boss].filter(Boolean).join(' · '),srcNote(e)]:''),
-            canWrite?h('td',{},h('button',{class:'btn sm',onclick:()=>pickSlotItem({title:L.name+' · '+slot,cur:e,onSave:v=>tx(L.name+': '+slot+' set to '+v.item.name,()=>W('update','bislists/'+L.id,{slots:Object.assign(clean(L.slots||{}),{[slot]:v})})),onRemove:e?()=>{const sl=clean(L.slots||{});delete sl[slot];const doc=clean(L);delete doc.id;doc.slots=sl;return tx(L.name+': cleared '+slot,()=>W('set','bislists/'+L.id,doc))}:null,removeLabel:'Clear slot'})},e?'Edit':'Set')):null)})))))
+            canWrite?h('td',{},h('button',{class:'btn sm',onclick:()=>pickSlotItem({title:L.name+' · '+slot,cur:e,onSave:v=>tx(L.name+': '+slot+' set to '+v.item.name,()=>{const doc=clean(L);delete doc.id;doc.slots=Object.assign({},doc.slots||{},{[slot]:v});return W('set','bislists/'+L.id,doc)}),onRemove:e?()=>{const sl=clean(L.slots||{});delete sl[slot];const doc=clean(L);delete doc.id;doc.slots=sl;return tx(L.name+': cleared '+slot,()=>W('set','bislists/'+L.id,doc))}:null,removeLabel:'Clear slot'})},e?'Edit':'Set')):null)})))))
        :h('div',{class:'panel empty'},canWrite?'No BiS lists yet. Make one on the right.':'No BiS lists yet.'),
       h('div',{},h('div',{class:'panel'},h('h2',{},'All lists'),ls.length?ls.map(x=>h('div',{class:'row spread',style:{padding:'7px 0',borderBottom:'1px solid var(--line)'}},h('a',{href:'#bis',style:{fontWeight:x.id===bisSel?700:500,color:CLASS_COLORS[x.cls]||'inherit',textDecoration:'none'},onclick:e=>{e.preventDefault();bisSel=x.id;render()}},x.name),h('span',{class:'muted small'},Object.keys(x.slots||{}).length+'/'+SLOTS.length+' slots · '+players().filter(p=>p.bisList===x.id).length+' players'))):h('p',{class:'muted'},'None yet.')),
         canWrite?h('div',{class:'panel stack'},h('h2',{},'New list'),h('div',{class:'form'},h('div',{class:'f'},h('label',{},'Class'),sel(CLASSES,draft.cls,v=>draft.cls=v)),h('div',{class:'f'},h('label',{},'Spec'),h('input',{type:'text',placeholder:'e.g. Feral, Restoration',oninput:e=>draft.spec=e.target.value}))),
@@ -1021,8 +1025,8 @@ async function award(give){const s=session,c=cfg(),amt=+c.penaltyAmount||0,win=P
     if(!keepPen())for(const p of rolled)await usePending(P(p.id),'Used on roll for '+k.name);
     const winRolled=rolled.some(p=>p.id===win.id);
     if(give)await addPending(P(win.id),amt,id,'Won '+k.name,(!keepPen()&&winRolled)?[]:null);
-    if(['Main spec','Tier'].includes(s.type)){const r=bisOf(win).rows.find(x=>same(x.e.item,k));const ck=catOf(k);const sl=r?r.slot:(ck&&SLOTS.includes(ck.slot)?ck.slot:null);
-      if(sl)await W('update','players/'+win.id,{gear:{[sl]:{item:{id:k.id||null,name:k.name,quality:k.quality??null},at:Date.now(),lootId:id,src:'loot',enchant:null}}})}
+    if(['Main spec','Tier'].includes(s.type)){const r=bisOf(win).rows.find(x=>bisHit(x.e,k));const gk=r&&r.e.token&&!same(r.e.item,k)?r.e.item:k;const ck=catOf(k);const sl=r?r.slot:(ck&&SLOTS.includes(ck.slot)?ck.slot:null);
+      if(sl)await W('update','players/'+win.id,{gear:{[sl]:{item:{id:gk.id||null,name:gk.name,quality:gk.quality??null},at:Date.now(),lootId:id,src:'loot',enchant:null}}})}
     toast(k.name+' → '+win.name+(give?(keepPen()?` (now −${pen(P(win.id))})`:` (−${amt} next roll)`):''))},{lootId:id});
     try{const nn=D.nights[s.nightId];if(nn&&s.item)vdoc(nn,s.item,{open:false})}catch(e){}
     const keep={raid:s.raid,boss:s.boss,nightId:s.nightId};session=Object.assign(newSession(),keep);render()}
@@ -1036,7 +1040,7 @@ function waitInfo(p,cur){const ss=seasonStart();const curDate=cur?cur.date:today
   const since=last?past.filter(x=>x.date>last.date||(x.date===last.date&&x.id!==last.nightId&&last.nightId)).length:past.length;
   const recent=nights().filter(x=>x.id!==curId&&x.date<=curDate).slice(0,5);const benched=recent.filter(x=>(x.attendance||{})[p.id]==='bench').length;
   return{last,since,attended:past.length,total:mine.length,tonight,benched,recentN:recent.length}}
-function upgradeInfo(p,it){const b=bisOf(p);const r=b.rows.find(x=>!x.have&&same(x.e.item,it));const k=catOf(it)||{};const G=p.gear||{};
+function upgradeInfo(p,it){const b=bisOf(p);const r=b.rows.find(x=>!x.have&&bisHit(x.e,it));const k=catOf(it)||{};const G=p.gear||{};
   let slots=r?[r.slot]:k.slot==='Ring'?['Ring 1','Ring 2']:k.slot==='Trinket'?['Trinket 1','Trinket 2']:SLOTS.includes(k.slot)?[k.slot]:[];
   if(r&&PAIR[r.slot])slots=[r.slot,PAIR[r.slot]];
   const worn=slots.map(sl=>G[sl]&&G[sl].item&&G[sl].item.name?{sl,item:G[sl].item}:null).filter(Boolean);
@@ -1127,7 +1131,7 @@ function drawRecap(R,ctx,W){const pad=48,SANS='Inter, "Segoe UI", system-ui, san
       rr(ctx,cx,cy,cw,rh,12);ctx.fillStyle='rgba(255,255,255,.04)';ctx.fill();ctx.fillStyle=QCOL[q]||'#d8b9ff';rr(ctx,cx,cy,6,rh,3);ctx.fill();
       ctx.font='700 21px '+SANS;T(fitText(ctx,it.name,cw-36),cx+22,cy+32,'700 21px '+SANS,QCOL[q]||'#d8b9ff');
       let tx=cx+22;const ty=cy+60;T('→',tx,ty,'600 18px '+SANS,'#8f88a8');tx+=26;ctx.font='700 19px '+SANS;const nm=fitText(ctx,p.name,cw*0.45);T(nm,tx,ty,'700 19px '+SANS,CC(p.cls));tx+=ctx.measureText(nm).width+12;
-      const tags=[];const bis=x.council?/^BiS/.test(x.council.need||''):(P(x.playerId)?bisOf(P(x.playerId)).rows.some(r=>same(r.e.item,it)):false);if(bis)tags.push(['BiS','#7edc97','rgba(126,220,151,.16)']);if(+x.penaltyGiven)tags.push(['−'+x.penaltyGiven,'#ff8a80','rgba(255,138,128,.16)']);
+      const tags=[];const bis=x.council?/^BiS/.test(x.council.need||''):(P(x.playerId)?bisOf(P(x.playerId)).rows.some(r=>bisHit(r.e,it)):false);if(bis)tags.push(['BiS','#7edc97','rgba(126,220,151,.16)']);if(+x.penaltyGiven)tags.push(['−'+x.penaltyGiven,'#ff8a80','rgba(255,138,128,.16)']);
       tags.forEach(([t,c,bg])=>{ctx.font='700 14px '+SANS;const w=ctx.measureText(t).width+18;rr(ctx,tx,ty-17,w,24,12);ctx.fillStyle=bg;ctx.fill();T(t,tx+9,ty,'700 14px '+SANS,c);tx+=w+8});
       const sub=[x.boss&&x.boss!==TRASH?x.boss:'',x.type||''].filter(Boolean).join(' · ');if(sub){ctx.font='500 15px '+SANS;const room=cx+cw-16-tx;if(room>60)T(fitText(ctx,sub,room),cx+cw-16,ty,'500 15px '+SANS,'#8f88a8','right')}});
     y+=rows*(rh+10)-10}
@@ -1505,7 +1509,7 @@ V.me=()=>{const amt=cfg().penaltyAmount;const head=[h('h1',{},'My raider page'),
   const setItems=list=>saveMyReq({items:list});
   const nextPrio=()=>PRIOS.find(x=>x!=='Nice to have'&&!items.some(i=>i.priority===x))||'Nice to have';
   const add=it=>{if(items.some(i=>same(i.item,it)))return toast('Already on your list');if(items.length>=15)return toast('Up to 15 items',true);setItems([...items,{item:{id:it.id||null,name:it.name,quality:it.quality??null},priority:nextPrio(),note:''}])};
-  const raids=raidNames();const sugg=b.rows.filter(r=>!r.have&&raids.includes(r.e.raid)&&!items.some(i=>same(i.item,r.e.item))&&!ws.some(w=>same(w.item,r.e.item)));
+  const raids=raidNames();const sugg=b.rows.filter(r=>!r.have&&raids.includes(r.e.raid)&&!items.some(i=>bisHit(r.e,i.item))&&!ws.some(w=>bisHit(r.e,w.item)));
   return[...head,denied,
     h('div',{class:'row spread'},h('h2',{style:{margin:0,fontSize:'22px',color:CLASS_COLORS[p.cls]||'inherit'}},p.name,h('span',{class:'muted small',style:{fontWeight:400,marginLeft:'8px'}},[p.cls,p.spec].filter(Boolean).join(' · '))),
       h('div',{class:'row'},h('a',{href:'#player-'+p.id,class:'btn sm'},'Full player page'),h('button',{class:'btn sm',onclick:async()=>{if(await ask('Pick a different character?','Your wishlist request stays, but an officer will see the new character.','Change'))saveMyReq({playerId:''})}},'Not you?'))),
@@ -1517,7 +1521,7 @@ V.me=()=>{const amt=cfg().penaltyAmount;const head=[h('h1',{},'My raider page'),
           return h('tr',{},h('td',{},itemEl(x.item),h('div',{class:'muted small'},[k.raid,k.boss].filter(Boolean).join(' · '))),h('td',{},sel(PRIOS,x.priority||'Nice to have',v=>{const L=items.slice();L[i]=Object.assign({},x,{priority:v});setItems(L)},{'aria-label':'Priority for '+x.item.name})),
             h('td',{},h('input',{type:'text',value:x.note||'',placeholder:'Optional',maxlength:80,style:{width:'140px'},onchange:e=>{const L=items.slice();L[i]=Object.assign({},x,{note:e.target.value.slice(0,80)});setItems(L)}})),
             h('td',{},h('span',{class:'pill '+R[0]},R[1])),h('td',{},h('button',{class:'btn sm',title:'Remove','aria-label':'Remove '+x.item.name,onclick:()=>setItems(items.filter((_,j)=>j!==i))},'✕')))})))):h('p',{class:'muted small'},'Nothing yet. Add your BiS items below with one click, or search for any item.'),
-        sugg.length?h('div',{},h('div',{class:'small',style:{fontWeight:600,margin:'4px 0'}},'From your BiS list'),h('div',{class:'row',style:{gap:'6px'}},sugg.slice(0,18).map(r=>h('button',{class:'btn sm',title:r.slot+' · '+[r.e.raid,r.e.boss].filter(Boolean).join(' · '),onclick:()=>add(r.e.item)},'+ ',itemEl(r.e.item))))):null,
+        sugg.length?h('div',{},h('div',{class:'small',style:{fontWeight:600,margin:'4px 0'}},'From your BiS list'),h('div',{class:'row',style:{gap:'6px'}},sugg.slice(0,18).map(r=>h('button',{class:'btn sm',title:r.slot+' · '+[r.e.raid,r.e.boss].filter(Boolean).join(' · '),onclick:()=>add(dropOf(r.e))},'+ ',itemEl(dropOf(r.e)))))):null,
         h('div',{},h('div',{class:'small',style:{fontWeight:600,margin:'8px 0 4px'}},'Search for an item'),itemPicker(it=>add(it)))),
       gearChartPanel(p)),
       h('div',{},mePlanPanel(p),meKeysProfPanel(p),enchPanel(p),h('div',{class:'panel'},h('h2',{},'On my wishlist now ('+ws.length+')'),ws.length?ws.sort((a,x)=>PRIOS.indexOf(a.priority)-PRIOS.indexOf(x.priority)).map(w=>h('div',{class:'row spread small',style:{padding:'4px 0',borderBottom:'1px solid var(--line)'}},itemEl(w.item),h('span',{class:'muted'},w.priority||''))):h('p',{class:'muted small'},'Approved items show here.')),
@@ -1532,7 +1536,7 @@ function reqPanel(){if(!canWrite)return null;const L=reqPending();const claims={
     h('p',{class:'muted small',style:{margin:'4px 0 8px'}},'Raiders add items on their My raider page. Approving puts them on the wishlist; they need the Raider role (Members tab) to send requests.'),
     dup.length?h('p',{class:'small',style:{color:'var(--pen)'}},'More than one account picked: ',dup.map(([k,v],i)=>[i?', ':'',pname(P(k)),' ('+v.length+')']),'. Check who’s who before approving.'):null,
     L.length?Object.values(by).map(os=>h('div',{style:{borderTop:'1px solid var(--line)',padding:'8px 0'}},h('div',{class:'row spread'},h('span',{},pname(os[0].p),h('span',{class:'muted small'},' · '+os.length+' waiting · sent '+ago(os[0].r.at))),h('button',{class:'btn sm pri',onclick:()=>approveReq(os)},'Approve all')),
-      os.map(o=>h('div',{class:'row spread small',style:{padding:'4px 0 4px 10px',flexWrap:'nowrap'}},h('span',{},itemEl(o.x.item),h('span',{class:'muted'},' · '+(o.x.priority||'')+(o.x.note?' · “'+o.x.note+'”':'')),bisOf(o.p).rows.some(r=>same(r.e.item,o.x.item))?h('span',{class:'pill ok',style:{marginLeft:'6px'}},'BiS'):null),
+      os.map(o=>h('div',{class:'row spread small',style:{padding:'4px 0 4px 10px',flexWrap:'nowrap'}},h('span',{},itemEl(o.x.item),h('span',{class:'muted'},' · '+(o.x.priority||'')+(o.x.note?' · “'+o.x.note+'”':'')),bisOf(o.p).rows.some(r=>bisHit(r.e,o.x.item))?h('span',{class:'pill ok',style:{marginLeft:'6px'}},'BiS'):null),
         h('span',{class:'row',style:{flexWrap:'nowrap'}},h('button',{class:'btn sm',onclick:()=>approveReq([o])},'Approve'),h('button',{class:'btn sm',onclick:()=>rejectReq(o)},'Don’t approve'))))))
       :h('p',{class:'small',style:{color:'var(--ok)'}},'✓ No requests waiting.'))}
 
@@ -1892,7 +1896,7 @@ const mainOf=p=>p&&p.mainId&&p.mainId!==p.id&&P(p.mainId)?P(p.mainId):null;
 const altsOf=p=>p?players().filter(x=>x.mainId===p.id&&x.id!==p.id):[];
 
 // ---- loot value: BiS main spec 1, other main spec ½, off spec ¼, transmog or disenchant 0
-function lootValue(l){const t=l.type||'';if(/^Off spec$/i.test(t))return .25;if(/transmog|disenchant|bank/i.test(t))return 0;const p=P(l.playerId);const bis=l.council?/^BiS/.test(l.council.need||''):(p?bisOf(p).rows.some(r=>same(r.e.item,l.item)):false);return bis?1:.5}
+function lootValue(l){const t=l.type||'';if(/^Off spec$/i.test(t))return .25;if(/transmog|disenchant|bank/i.test(t))return 0;const p=P(l.playerId);const bis=l.council?/^BiS/.test(l.council.need||''):(p?bisOf(p).rows.some(r=>bisHit(r.e,l.item)):false);return bis?1:.5}
 function valueOf(p,withAlts){const ss=seasonStart();const ids=new Set([p.id,...(withAlts?altsOf(p).map(a=>a.id):[])]);const L=loots().filter(l=>ids.has(l.playerId)&&(!ss||(l.date||'')>=ss));return{v:L.reduce((a,l)=>a+lootValue(l),0),n:L.length}}
 const fmtV=v=>Math.round(v*100)/100;
 function valuePanel(){const rows=insightRows().map(x=>{const v=valueOf(x.p,true);return Object.assign(x,{val:v.v,vpr:x.raids?v.v/x.raids:0})});const withR=rows.filter(x=>x.raids>0);
@@ -1980,7 +1984,7 @@ function exportRows(){const X=exportCtx();const its=Object.values(D.items).filte
 function gargulText(){const{out}=exportRows();return out.map(o=>o.i.id+','+o.order.map((p,k)=>p.name+'['+(k+1)+']').join(',')).join('\n')}
 function wishCsvText(){const X=exportCtx();const L=['character,item_id,item_name,priority,note,source'];const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   Object.values(D.wishlist).forEach(w=>{const p=P(w.playerId);if(!p||p.active===false)return;const k=catOf(w.item)||{};if(k.raid&&k.raid!==X.raid)return;L.push([p.name,w.item.id||k.id||'',w.item.name,w.priority||'',w.note||'','wishlist'].map(q).join(','))});
-  active().forEach(p=>bisOf(p).rows.forEach(r=>{if(r.have||r.e.raid!==X.raid)return;const k=catOf(r.e.item)||{};L.push([p.name,r.e.item.id||k.id||'',r.e.item.name,'BiS '+r.slot,'','bis'].map(q).join(','))}));return L.join('\n')}
+  active().forEach(p=>bisOf(p).rows.forEach(r=>{if(r.have||r.e.raid!==X.raid)return;const dr=dropOf(r.e);const k=catOf(dr)||{};L.push([p.name,dr.id||k.id||'',dr.name,'BiS '+r.slot,r.e.token?'For '+r.e.item.name:'','bis'].map(q).join(','))}));return L.join('\n')}
 function parseDate(v){const s=String(v||'').trim();let m;if(/^\d{13}$/.test(s))return ymd(new Date(+s));if(/^\d{10}$/.test(s))return ymd(new Date(+s*1000));
   if((m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/)))return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
   if((m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/))){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;let mo=a,d=b;if(a>12){d=a;mo=b}return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}return''}
@@ -2101,7 +2105,9 @@ function editing(){const a=document.activeElement;return a&&$('#main').contains(
 const okView=v=>!!V[v]||/^player-[A-Za-z0-9]+(~[A-Za-z0-9]+)?$/.test(v);
 let RMEMO=null;
 function render(){RMEMO={bis:new WeakMap(),l:null};try{return render0()}finally{RMEMO=null}}
-function render0(){if(window.__gate)return;if(!okView(view))view='overview';if(view!=='addon')adReady=0;drawHeader();if(!D.cfg&&loaded.size<NEED&&!stale)return;const out=view.startsWith('player-')?(([a,b])=>b?V.playerAt(a,b):V.player(a))(view.slice(7).split('~')):V[view]();$('#main').replaceChildren(...[out].flat(Infinity).filter(Boolean));pendingRender=false}
+// Raidify titles can carry extra words ("Tuesday - 12/29 - Barrow Deeps"): use the guild's own raid name when the title contains one
+function fixSignupNames(){const R=raidNames();Object.values(D.signups||{}).forEach(x=>{if(!x||R.includes(x.instance))return;const t=' '+normName((x.instance||'')+' '+(x.title||''))+' ';const r=R.find(r=>t.includes(' '+normName(r)+' '));if(r)x.instance=r})}
+function render0(){if(window.__gate)return;fixSignupNames();if(!okView(view))view='overview';if(view!=='addon')adReady=0;drawHeader();if(!D.cfg&&loaded.size<NEED&&!stale)return;const out=view.startsWith('player-')?(([a,b])=>b?V.playerAt(a,b):V.player(a))(view.slice(7).split('~')):V[view]();$('#main').replaceChildren(...[out].flat(Infinity).filter(Boolean));pendingRender=false}
 function soon(){if(editing()||$('#dlg').open){pendingRender=true;return}clearTimeout(soon.t);soon.t=setTimeout(render,30)}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRender&&!editing()&&!$('#dlg').open)render()},50));
 $('#dlg').addEventListener('close',()=>{if(pendingRender)render()});
